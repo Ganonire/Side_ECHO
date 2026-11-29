@@ -1,5 +1,5 @@
 // ================================================================
-// SIDE ECHO — main.js (ФИНАЛЬНЫЙ ФИКС + 7 ЗВОНКОВ + ГЕНЕРАТОР)
+// SIDE ECHO — main.js (10 ЗВОНКОВ + ТОЧКА СОХРАНЕНИЯ + ИСПРАВЛЕН ЭХО)
 // ================================================================
 
 runOnStartup((runtime) => {
@@ -170,13 +170,14 @@ runOnStartup((runtime) => {
     }
     return person[field];
   }
-
+  
   function generatePerson(m, echoChance) {
     const person = realPerson(m);
     const isEcho = Math.random() < echoChance;
     
     if (isEcho) {
       const echoValue = {
+        name: person.name, // ФИКС: Добавлено имя, чтобы не было undefined
         frequency: person.frequency,
         cargo: person.cargo,
         code_phrase: person.code_phrase,
@@ -741,7 +742,6 @@ runOnStartup((runtime) => {
     const shopButton = getOne("shopButton");
     const catFace = getOne("catFace");
 
-    // ФИКС: Перенесли объявление overlay наверх
     let overlay = null;
 
     const MAX_ENERGY = 10;
@@ -777,8 +777,8 @@ runOnStartup((runtime) => {
     if (!shiftPersons) {
       const materials = config.materials || {}; 
       const echoChance = config.settings?.echoChance ?? 0.35;
-      // ФИКС: Увеличили смену до 7 курьеров
-      shiftPersons = generateShiftPersons(materials, 7, echoChance);
+      // ФИКС: Увеличили смену до 10 звонков
+      shiftPersons = generateShiftPersons(materials, 10, echoChance);
     }
 
     let currentPerson = restoredSave?.currentPerson || shiftPersons[0] || null;
@@ -970,8 +970,8 @@ runOnStartup((runtime) => {
     }
 
     function startNextCall() {
-      // ФИКС: Условие выхода теперь при 7 звонках
-      if (callNumber >= 7) {
+      // ФИКС: Условие выхода теперь при 10 звонках
+      if (callNumber >= 10) {
         isGameOver = true;
         openEndScreen();
         return;
@@ -1280,8 +1280,7 @@ runOnStartup((runtime) => {
     ].filter(Boolean);
 
     const savedDomVisibility = new Map();
-    // ФИКС: let overlay = null; перенесено наверх
-
+    
     function openShop() {
       if (runtime.globalVars.shopOpen === 1) return;
       runtime.globalVars.shopOpen = 1;
@@ -1666,8 +1665,8 @@ runOnStartup((runtime) => {
       const snapshot = makeCheckpoint();
       return storageOperation(() => writeCheckpoint(snapshot))
         .then(() => {
-          if (reason === "action") showSaveNotice(".");
-          else showSaveNotice("ИГРА СОХРАНЕНА");
+          // ФИКС: Всегда показываем только зеленую точку при успешном сохранении
+          showSaveNotice(".");
           return true;
         })
         .catch((e) => {
