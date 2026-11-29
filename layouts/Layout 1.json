@@ -449,9 +449,9 @@
 					"sid": 636364914016915,
 					"tags": "",
 					"instanceVariables": {
-						"Energy": 10,
+						"Energy": 35,
 						"roomSelect": false,
-						"Credits": 5,
+						"Credits": 15,
 						"CatFood": 0,
 						"CouriersArrived": 0,
 						"CouriersLost": 0,

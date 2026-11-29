@@ -1,5 +1,5 @@
 // ================================================================
-// SIDE ECHO — main.js (10 ЗВОНКОВ + ТОЧКА СОХРАНЕНИЯ + ИСПРАВЛЕН ЭХО)
+// SIDE ECHO — main.js (10 ЗВОНКОВ + ТОЧКА СОХРАНЕНИЯ + НОВЫЕ ЦЕНЫ)
 // ================================================================
 
 runOnStartup((runtime) => {
@@ -122,7 +122,6 @@ runOnStartup((runtime) => {
       weather: realWeather,
       wind: realWind,
       biome: rnd(m.biomes),
-      // ФИКС: Данные для Анализатора шума (Прибор 0)
       analyzer: {
         precipitation: realWeather,
         wind: realWind ? "Сильный порывистый ветер" : "Штиль, ветра нет",
@@ -177,7 +176,7 @@ runOnStartup((runtime) => {
     
     if (isEcho) {
       const echoValue = {
-        name: person.name, // ФИКС: Добавлено имя, чтобы не было undefined
+        name: person.name,
         frequency: person.frequency,
         cargo: person.cargo,
         code_phrase: person.code_phrase,
@@ -203,7 +202,6 @@ runOnStartup((runtime) => {
 
   function generateShiftPersons(m, count, echoChance) {
     const persons = Array.from({ length: count }, () => generatePerson(m, echoChance));
-    // Гарантируем, что хотя бы один Эхо будет в смене
     if (!persons.some(p => p.isEcho)) {
         persons[0] = generatePerson(m, 1.0);
     }
@@ -685,10 +683,10 @@ runOnStartup((runtime) => {
     const config = await loadGameConfig();
     const varManager = runtime.objects.varManager.getFirstInstance();
 
-    // Сброс переменных для новой игры
+    // ИЗМЕНЕНИЕ: Энергия теперь 35, талоны 15
     if (!restoredSave) {
-      varManager.instVars.Energy = config.settings?.maxEnergy || 10;
-      varManager.instVars.Credits = 5; 
+      varManager.instVars.Energy = config.settings?.maxEnergy || 35; 
+      varManager.instVars.Credits = 15; 
       varManager.instVars.CatFood = 0;
       varManager.instVars.CouriersArrived = 0;
       varManager.instVars.CouriersLost = 0;
@@ -744,12 +742,13 @@ runOnStartup((runtime) => {
 
     let overlay = null;
 
-    const MAX_ENERGY = 10;
+    // ИЗМЕНЕНИЕ: Максимум энергии 35
+    const MAX_ENERGY = 35;
     const CURRENCY_LABEL = "ТАЛОНЫ";
-    const COFFEE_PRICE = 3;
-    const COFFEE_RESTORE = 3;
-    const CATFOOD_PRICE = 2;
-    const CATFOOD_MAX = 5;
+    const COFFEE_PRICE = 7;      // ИЗМЕНЕНИЕ: Кофе стоит 7
+    const COFFEE_RESTORE = 8;    // ИЗМЕНЕНИЕ: Кофе восстанавливает 8
+    const CATFOOD_PRICE = 3;     // ИЗМЕНЕНИЕ: Корм стоит 3
+    const CATFOOD_MAX = 3;       // ИЗМЕНЕНИЕ: Максимум 3 корма (по доступности)
     const energyCosts = [1, 1, 1];
 
     let isGameOver = false;
@@ -777,7 +776,6 @@ runOnStartup((runtime) => {
     if (!shiftPersons) {
       const materials = config.materials || {}; 
       const echoChance = config.settings?.echoChance ?? 0.35;
-      // ФИКС: Увеличили смену до 10 звонков
       shiftPersons = generateShiftPersons(materials, 10, echoChance);
     }
 
@@ -970,7 +968,6 @@ runOnStartup((runtime) => {
     }
 
     function startNextCall() {
-      // ФИКС: Условие выхода теперь при 10 звонках
       if (callNumber >= 10) {
         isGameOver = true;
         openEndScreen();
@@ -1066,7 +1063,8 @@ runOnStartup((runtime) => {
       messageTimer = setTimeout(() => { shopMessageText.text = ""; }, 1800);
     }
     function refreshShopTexts() {
-      if (shopCoffeeText) shopCoffeeText.text = `Кофе (цена: ${COFFEE_PRICE})${coffeeInStock ? " — куплен" : ""}\nВосстанавливает 3 энергии`;
+      // ИЗМЕНЕНИЕ: Восстановление берется из переменной COFFEE_RESTORE
+      if (shopCoffeeText) shopCoffeeText.text = `Кофе (цена: ${COFFEE_PRICE})${coffeeInStock ? " — куплен" : ""}\nВосстанавливает ${COFFEE_RESTORE} энергии`;
       if (shopCatFoodText) shopCatFoodText.text = `Кошачий корм (цена: ${CATFOOD_PRICE})\nЗапас: ${varManager.instVars.CatFood}/${CATFOOD_MAX}`;
     }
 
@@ -1665,7 +1663,6 @@ runOnStartup((runtime) => {
       const snapshot = makeCheckpoint();
       return storageOperation(() => writeCheckpoint(snapshot))
         .then(() => {
-          // ФИКС: Всегда показываем только зеленую точку при успешном сохранении
           showSaveNotice(".");
           return true;
         })

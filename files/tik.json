@@ -1,6 +1,6 @@
 {
   "settings": {
-    "maxEnergy": 10,
+    "maxEnergy": 35,
     "room1X": 935,
     "room2X": 2905,
     "fadeDuration": 0.3,
@@ -8,10 +8,10 @@
   },
   "shop": {
     "currencyLabel": "ТАЛОНЫ",
-    "coffeePrice": 3,
-    "coffeeRestore": 3,
-    "catFoodPrice": 2,
-    "catFoodMax": 5
+    "coffeePrice": 7,
+    "coffeeRestore": 8,
+    "catFoodPrice": 3,
+    "catFoodMax": 3
   },
   "texts": {
     "radioCall": "Звонок Nº 1",
