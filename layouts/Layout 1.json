@@ -2249,7 +2249,7 @@
 					}
 				},
 				{
-					"type": "dialogTabMail",
+					"type": "dialogTabListOfExOnes",
 					"properties": {
 						"initially-visible": true,
 						"initial-animation": "Animation 1",
@@ -2813,8 +2813,8 @@
 					"showing": true,
 					"locked": false,
 					"world": {
-						"x": 1594,
-						"y": 2238,
+						"x": 1927,
+						"y": 484,
 						"width": 4051.9999999999995,
 						"height": 1537,
 						"originX": 0.5,
@@ -3167,7 +3167,7 @@
 					"type": "endMenuButton",
 					"properties": {
 						"type": "button",
-						"text": "В стартовое меню",
+						"text": "В главное меню",
 						"tooltip": "",
 						"initially-visible": false,
 						"enabled": true,
@@ -3236,7 +3236,7 @@
 				{
 					"type": "saveNoticeText",
 					"properties": {
-						"text": "ИГРА СОХРАНЕНА",
+						"text": ".",
 						"enable-bbcode": false,
 						"font": "Arial",
 						"size": 34,

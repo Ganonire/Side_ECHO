@@ -717,7 +717,7 @@ runOnStartup((runtime) => {
     const dialogText = getOne("dialogText");
     const dialogTabRadio = getOne("dialogTabRadio");
     const dialogTabDevices = getOne("dialogTabDevices");
-    const dialogTabMail = getOne("dialogTabMail");
+    const dialogTabListOfExOnes = getOne("dialogTabListOfExOnes");
     const askButton = getOne("askButton");
     const transferButton = getOne("transferButton");
     const declineButton = getOne("declineButton");
@@ -778,6 +778,23 @@ runOnStartup((runtime) => {
       const echoChance = config.settings?.echoChance ?? 0.35;
       shiftPersons = generateShiftPersons(materials, 10, echoChance);
     }
+
+    // --- СПИСОК ОЖИДАНИЯ: случайный порядок показа и зачёркнутые курьеры ---
+    function shuffledIndices(n) {
+      const a = Array.from({ length: n }, (_, i) => i);
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+    const isPermutation = (a, n) =>
+      Array.isArray(a) && a.length === n && new Set(a).size === n && a.every((v) => Number.isInteger(v) && v >= 0 && v < n);
+    // порядок перемешивается один раз за смену и сохраняется, чтобы не прыгал при каждой перерисовке
+    const waitOrder = isPermutation(restoredSave?.waitOrder, shiftPersons.length)
+      ? restoredSave.waitOrder.slice()
+      : shuffledIndices(shiftPersons.length);
+    const crossedCouriers = shiftPersons.map((_, i) => restoredSave?.crossedCouriers?.[i] === true);
 
     let currentPerson = restoredSave?.currentPerson || shiftPersons[0] || null;
     let currentSpeaker = currentPerson && currentPerson.isEcho && currentPerson.echo_value ? currentPerson.echo_value : currentPerson;
@@ -867,21 +884,115 @@ runOnStartup((runtime) => {
         .replace(/{route_end}/g, currentSpeaker.route?.end || "");
     }
 
+    // --- СПИСОК ОЖИДАНИЯ: прокручиваемая панель поверх dialogText ---
+    let mailScroller = null;
+    const mailRows = [];
+
+    function applyMailRowState(row, personIdx) {
+      const crossed = crossedCouriers[personIdx];
+      row.info.style.textDecoration = crossed ? "line-through" : "none";
+      row.info.style.opacity = crossed ? "0.45" : "1";
+      row.button.textContent = crossed ? "Вернуть" : "Зачеркнуть";
+    }
+
+    function mountMailScroller() {
+      if (mailScroller || typeof document === "undefined" || runtime.isInWorker) return;
+      const box = document.createElement("div");
+      box.setAttribute("aria-label", "Список ожидаемых курьеров");
+      box.setAttribute("role", "region");
+      Object.assign(box.style, {
+        position: "fixed", zIndex: "999990", display: "none", overflowY: "auto", overflowX: "hidden",
+        boxSizing: "border-box", padding: "0 8px 12px 0", margin: "0", background: "transparent",
+        color: "rgb(191, 255, 204)", fontFamily: "Arial, sans-serif", lineHeight: "1.25",
+        overscrollBehavior: "contain", touchAction: "pan-y",
+        scrollbarWidth: "thin", scrollbarColor: "rgba(190, 210, 190, .8) transparent",
+      });
+      const title = document.createElement("div");
+      title.textContent = "СПИСОК ОЖИДАЕМЫХ КУРЬЕРОВ:";
+      Object.assign(title.style, { color: "#84e6a6", fontWeight: "bold", marginBottom: "0.8em" });
+      box.appendChild(title);
+
+      waitOrder.forEach((personIdx, pos) => {
+        const p = shiftPersons[personIdx];
+        const wrap = document.createElement("div");
+        Object.assign(wrap.style, { display: "flex", alignItems: "flex-start", gap: "0.6em", marginBottom: "0.9em" });
+
+        const info = document.createElement("div");
+        info.style.flex = "1";
+        const l1 = document.createElement("div");
+        l1.textContent = `${pos + 1}. ${p.name} (${p.frequency || "??"} МГц) - ${p.cargo}`;
+        l1.style.color = "#84e6a6";
+        const l2 = document.createElement("div");
+        l2.textContent = `   Кодовое слово: ${p.code_phrase || "??"}`;
+        l2.style.color = "#aaaaaa";
+        info.append(l1, l2);
+
+        const button = document.createElement("button");
+        button.type = "button";
+        Object.assign(button.style, {
+          flex: "none", cursor: "pointer", font: "inherit", fontSize: "0.8em", padding: "0.25em 0.6em",
+          color: "#e6f2e6", background: "rgba(40, 70, 50, .9)", border: "1px solid #84e6a6", borderRadius: "4px",
+        });
+        button.addEventListener("click", () => {
+          crossedCouriers[personIdx] = !crossedCouriers[personIdx];
+          applyMailRowState(row, personIdx);
+          void saveCheckpoint("action");
+        });
+
+        wrap.append(info, button);
+        box.appendChild(wrap);
+        const row = { info, button };
+        mailRows.push(row);
+        applyMailRowState(row, personIdx);
+      });
+
+      document.body.appendChild(box);
+      mailScroller = box;
+      window.addEventListener("resize", syncMailScroller);
+    }
+
+    function unmountMailScroller() {
+      if (typeof window !== "undefined") window.removeEventListener("resize", syncMailScroller);
+      mailScroller?.remove();
+      mailScroller = null;
+      mailRows.length = 0;
+    }
+
+    // показывает/прячет панель и ставит её ровно на область dialogText
+    function syncMailScroller() {
+      const wanted = dialogTab === "mail" && !!dialogText && !overlay && !isGameOver &&
+        runtime.globalVars.shopOpen !== 1 && runtime.globalVars.isTransitioning !== 1 &&
+        runtime.globalVars.roomSelect !== 1;
+      if (!wanted) { if (mailScroller) mailScroller.style.display = "none"; return; }
+      if (!mailScroller) mountMailScroller();
+      if (!mailScroller) return;
+      const layer = dialogText.layer;
+      const [x1, y1] = layer.layerToCssPx(dialogText.x, dialogText.y);
+      const [x2, y2] = layer.layerToCssPx(dialogText.x + dialogText.width, dialogText.y + dialogText.height);
+      const w = x2 - x1, h = y2 - y1;
+      if (!(w > 0 && h > 0)) { mailScroller.style.display = "none"; return; }
+      Object.assign(mailScroller.style, {
+        display: "block", left: `${x1}px`, top: `${y1}px`, width: `${w}px`, height: `${h}px`,
+        fontSize: `${Math.max(12, (w / dialogText.width) * 20)}px`,
+      });
+    }
+
     function renderDialog() {
       const radioMode = dialogTab === "radio";
       const questionsMode = dialogTab === "questions";
       const deviceMode = dialogTab === "devices";
       const mailMode = dialogTab === "mail";
       
+      syncMailScroller();
       if (dialogTabRadio) dialogTabRadio.animationFrame = radioMode || questionsMode ? 1 : 0;
       if (dialogTabDevices) dialogTabDevices.animationFrame = deviceMode ? 1 : 0;
-      if (dialogTabMail) dialogTabMail.animationFrame = mailMode ? 1 : 0;
+      if (dialogTabListOfExOnes) dialogTabListOfExOnes.animationFrame = mailMode ? 1 : 0;
       
       radioButtons.forEach((b) => { b.isVisible = radioMode || questionsMode; });
       renderQuestions();
       
       if (!dialogText) return;
-      if (questionsMode) {
+      if (questionsMode || mailMode) {
         dialogText.isVisible = false;
         return;
       } else {
@@ -891,13 +1002,6 @@ runOnStartup((runtime) => {
       if (radioMode) {
         const visibleHistory = chatHistory.slice(-6);
         dialogText.text = visibleHistory.length > 0 ? visibleHistory.join("\n\n") : callText();
-      } else if (mailMode) {
-        let faxText = `[color=#84e6a6][b]СПИСОК ОЖИДАЕМЫХ КУРЬЕРОВ:[/b][/color]\n\n`;
-        shiftPersons.forEach((p, idx) => {
-          faxText += `${idx + 1}. [color=#84e6a6]${p.name}[/color] (${p.frequency || "??"} МГц) - ${p.cargo}\n`;
-          faxText += `   [color=#aaaaaa]Кодовое слово: ${p.code_phrase || "??"}[/color]\n\n`;
-        });
-        dialogText.text = faxText;
       } else {
         const visibleDeviceHistory = deviceChatHistory.slice(-4);
         dialogText.text = visibleDeviceHistory.length > 0 ? visibleDeviceHistory.join("\n\n") : "Выберите прибор для анализа.";
@@ -1270,7 +1374,7 @@ runOnStartup((runtime) => {
     const uiToHideInShop = [
       ...energyButtons, changeFrameButton, coffeeButton, shopButton,
       hintButton, settingsButton, endTempButton, dialogTabRadio,
-      dialogTabDevices, dialogTabMail, ...radioButtons, dialogText,
+      dialogTabDevices, dialogTabListOfExOnes, ...radioButtons, dialogText,
       energyText, energyBar, energyBarBG, ...energySegments,
       ...creditsTexts, ...questionItems, listButtonEarly,
       listPanelEarly, listCloseButtonEarly, ...listRowTextsEarly,
@@ -1319,7 +1423,7 @@ runOnStartup((runtime) => {
       ...energyButtons, changeFrameButton, coffeeButton, shopButton,
       shopCloseButton, shopCoffeeBuyButton, shopCatFoodBuyButton,
       hintButton, settingsButton, endTempButton, dialogTabRadio,
-      dialogTabDevices, dialogTabMail, ...radioButtons,
+      dialogTabDevices, dialogTabListOfExOnes, ...radioButtons,
     ].filter(Boolean);
 
     function openOverlay(kind, parts) {
@@ -1508,7 +1612,30 @@ runOnStartup((runtime) => {
     });
 
     if (shopButton) shopButton.addEventListener("click", () => { if (runtime.globalVars.isTransitioning === 1) return; openShop(); });
-    if (shopCloseButton) shopCloseButton.addEventListener("click", () => { if (runtime.globalVars.isTransitioning === 1) return; closeShop(); });
+    
+    function requestCloseShop() {
+      if (runtime.globalVars.shopOpen === 0) return;
+      if (runtime.globalVars.isTransitioning === 1) return;
+
+      const remainingCredits = varManager.instVars.Credits;
+
+      if (remainingCredits > 0) {
+        const answer = window.confirm(
+          "У тебя остались неиспользованные талоны!\n\n" +
+          "После начала смены вернуться в магазин будет нельзя.\n\n" +
+          "Ты уверен, что хочешь начать смену?"
+        );
+
+        if (!answer) return;
+      }
+
+      closeShop();;
+    }
+
+    if (shopCloseButton) {
+      shopCloseButton.addEventListener("click", requestCloseShop);
+    }
+
     
     if (shopCoffeeBuyButton)
       shopCoffeeBuyButton.addEventListener("click", () => {
@@ -1537,7 +1664,7 @@ runOnStartup((runtime) => {
       if (e.key !== "Escape") return;
       if (overlay === "hint") { closeHint(); return; }
       if (overlay) return;
-      closeShop();
+      requestCloseShop();
     });
 
     if (coffeeButton) {
@@ -1640,6 +1767,7 @@ runOnStartup((runtime) => {
         questionsAsked: questionsAsked.map(Boolean), devicesUsed: devicesUsed.slice(), 
         chatHistory: chatHistory.slice(), deviceChatHistory: deviceChatHistory.slice(),
         callNumber, currentPerson: currentPerson, shiftPersons: shiftPersons,
+        waitOrder: waitOrder.slice(), crossedCouriers: crossedCouriers.slice(),
         listMarks: currentMarks, checklistHistory: allCallMarks, isShopDisabled: isShopDisabled,
         catState: catState, catAngryTimer: catAngryTimer, echoMistakes: echoMistakes,
         hasBoughtCatFood: hasBoughtCatFood
@@ -1704,7 +1832,7 @@ runOnStartup((runtime) => {
         if (dialogTab !== "devices") { dialogTab = "devices"; hoveredQuestion = -1; renderDialog(); }
         return;
       }
-      if (isPointerOver(dialogTabMail, e.clientX, e.clientY)) {
+      if (isPointerOver(dialogTabListOfExOnes, e.clientX, e.clientY)) {
         if (dialogTab !== "mail") { dialogTab = "mail"; hoveredQuestion = -1; renderDialog(); }
         return;
       }
@@ -1766,6 +1894,8 @@ runOnStartup((runtime) => {
       renderQuestions();
     });
 
+    onRuntime("tick", syncMailScroller);
+
     if (!restoredSave && chatHistory.length === 0) {
       chatHistory.push(`[color=#aaaaaa][i]${callText()}[/i][/color]`);
       if (currentSpeaker) chatHistory.push(`[color=#84e6a6][b]${currentSpeaker.name}:[/b][/color]\n${generatePhrase("greetings")}`);
@@ -1788,6 +1918,7 @@ runOnStartup((runtime) => {
 
     cleanup = () => {
       unmountHintScroller();
+      unmountMailScroller();
       for (const [name, cb] of runtimeListeners) runtime.removeEventListener(name, cb);
       clearTimeout(creditsFlashTimer); clearTimeout(messageTimer);
       if (globalThis.sideEcho?.onNewCall) delete globalThis.sideEcho;
