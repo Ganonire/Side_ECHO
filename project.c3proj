@@ -3,7 +3,7 @@
 	"savedWithRelease": 50604,
 	"name": "Raul_echo",
 	"runtime": "c3",
-	"useWorker": "auto",
+	"useWorker": "no",
 	"bundleAddons": false,
 	"usedAddons": [
 		{
@@ -172,7 +172,9 @@
 			"radioStandbyText",
 			"radioTuneKnob",
 			"MenuBG",
-			"Sprite"
+			"Sprite",
+			"Untitled",
+			"table"
 		],
 		"subfolders": []
 	},
@@ -223,9 +225,191 @@
 					"file-info": {
 						"purpose": "none"
 					}
+				},
+				{
+					"name": "writeList.webm",
+					"type": "audio/webm; codecs=opus",
+					"sid": 302763317729634,
+					"file-info": {
+						"purpose": "none"
+					}
+				},
+				{
+					"name": "openList.webm",
+					"type": "audio/webm; codecs=opus",
+					"sid": 172885599847819,
+					"file-info": {
+						"purpose": "none"
+					}
+				},
+				{
+					"name": "closeList.webm",
+					"type": "audio/webm; codecs=opus",
+					"sid": 189229458986927,
+					"file-info": {
+						"purpose": "none"
+					}
+				},
+				{
+					"name": "device.webm",
+					"type": "audio/webm; codecs=opus",
+					"sid": 172342439170328,
+					"file-info": {
+						"purpose": "none"
+					}
+				},
+				{
+					"name": "cantBuy.webm",
+					"type": "audio/webm; codecs=opus",
+					"sid": 295130965887154,
+					"file-info": {
+						"purpose": "none"
+					}
+				},
+				{
+					"name": "itemBuy.webm",
+					"type": "audio/webm; codecs=opus",
+					"sid": 234782460326594,
+					"file-info": {
+						"purpose": "none"
+					}
+				},
+				{
+					"name": "cordsSent.webm",
+					"type": "audio/webm; codecs=opus",
+					"sid": 257906298590716,
+					"file-info": {
+						"purpose": "none"
+					}
+				},
+				{
+					"name": "newCall.webm",
+					"type": "audio/webm; codecs=opus",
+					"sid": 291022202395729,
+					"file-info": {
+						"purpose": "none"
+					}
+				},
+				{
+					"name": "cordsNotSent.webm",
+					"type": "audio/webm; codecs=opus",
+					"sid": 102426165494095,
+					"file-info": {
+						"purpose": "none"
+					}
+				},
+				{
+					"name": "energyLow.webm",
+					"type": "audio/webm; codecs=opus",
+					"sid": 138474834496923,
+					"file-info": {
+						"purpose": "none"
+					}
+				},
+				{
+					"name": "energyReFill.webm",
+					"type": "audio/webm; codecs=opus",
+					"sid": 318281541289980,
+					"file-info": {
+						"purpose": "none"
+					}
+				},
+				{
+					"name": "button4.webm",
+					"type": "audio/webm; codecs=opus",
+					"sid": 324084636370254,
+					"file-info": {
+						"purpose": "none"
+					}
+				},
+				{
+					"name": "button1.webm",
+					"type": "audio/webm; codecs=opus",
+					"sid": 323088044433862,
+					"file-info": {
+						"purpose": "none"
+					}
+				},
+				{
+					"name": "button2.webm",
+					"type": "audio/webm; codecs=opus",
+					"sid": 152951941128555,
+					"file-info": {
+						"purpose": "none"
+					}
+				},
+				{
+					"name": "button3.webm",
+					"type": "audio/webm; codecs=opus",
+					"sid": 376691044577865,
+					"file-info": {
+						"purpose": "none"
+					}
+				},
+				{
+					"name": "writeList1.webm",
+					"type": "audio/webm; codecs=opus",
+					"sid": 817364928501200,
+					"file-info": {
+						"purpose": "none"
+					}
+				},
+				{
+					"name": "writeList2.webm",
+					"type": "audio/webm; codecs=opus",
+					"sid": 817364928501201,
+					"file-info": {
+						"purpose": "none"
+					}
+				},
+				{
+					"name": "writeList3.webm",
+					"type": "audio/webm; codecs=opus",
+					"sid": 817364928501202,
+					"file-info": {
+						"purpose": "none"
+					}
+				},
+				{
+					"name": "fax.webm",
+					"type": "audio/webm; codecs=opus",
+					"sid": 817364928501203,
+					"file-info": {
+						"purpose": "none"
+					}
+				},
+				{
+					"name": "fax2.webm",
+					"type": "audio/webm; codecs=opus",
+					"sid": 817364928501204,
+					"file-info": {
+						"purpose": "none"
+					}
+				},
+				{
+					"name": "turn.webm",
+					"type": "audio/webm; codecs=opus",
+					"sid": 817364928501206,
+					"file-info": {
+						"purpose": "none"
+					}
+				},
+				{
+					"name": "fax3.webm",
+					"type": "audio/webm; codecs=opus",
+					"sid": 817364928501205,
+					"file-info": {
+						"purpose": "none"
+					}
 				}
 			],
-			"subfolders": []
+			"subfolders": [
+				{
+					"items": [],
+					"subfolders": [],
+					"name": "peaks"
+				}
+			]
 		},
 		"music": {
 			"items": [
@@ -233,6 +417,30 @@
 					"name": "8597bb02c2b2555.webm",
 					"type": "audio/webm; codecs=opus",
 					"sid": 990808149722640,
+					"file-info": {
+						"purpose": "none"
+					}
+				},
+				{
+					"name": "main_ambient1.webm",
+					"type": "audio/webm; codecs=opus",
+					"sid": 328513437105254,
+					"file-info": {
+						"purpose": "none"
+					}
+				},
+				{
+					"name": "menu_theme.webm",
+					"type": "audio/webm; codecs=opus",
+					"sid": 817364928501207,
+					"file-info": {
+						"purpose": "none"
+					}
+				},
+				{
+					"name": "menu_theme.wav",
+					"type": "audio/wav",
+					"sid": 932433432868832,
 					"file-info": {
 						"purpose": "none"
 					}
@@ -384,7 +592,7 @@
 		"gpuPreference": "high-performance",
 		"framerateMode": "vsync",
 		"fixedFramerate": 30,
-		"sampling": "trilinear",
+		"sampling": "nearest",
 		"downscaling": "medium",
 		"renderingMode": "auto",
 		"anisotropicFiltering": "auto",

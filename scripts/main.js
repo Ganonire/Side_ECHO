@@ -94,6 +94,73 @@ runOnStartup((runtime) => {
     for (const item of items) item.isVisible = visible;
   };
 
+
+  // Аудио: общий AudioContext Construct, кэш декодированных дорожек.
+  const soundNames = ["menu_theme", "main_ambient1", "writeList1", "writeList2", "writeList3", "fax", "fax2", "fax3", "openList", "closeList", "device", "cantBuy", "itemBuy", "cordsSent", "newCall", "cordsNotSent", "energyReFill", "button4", "button1", "button2", "button3", "turn"];
+  const audioBuffers = new Map();
+  let audioScene = 0;
+  let ambientSource = null;
+  let ambientGain = null;
+  let ambientWanted = false;
+  let ambientPending = false;
+  function getSound(name) {
+    if (!audioBuffers.has(name)) {
+      const task = Promise.resolve().then(async () => {
+        const audio = runtime.objects.Audio;
+        const url = runtime.assets.getMediaFileUrl(name + ".webm");
+        const bytes = await runtime.assets.fetchArrayBuffer(url);
+        return audio.audioContext.decodeAudioData(bytes);
+      }).catch(e => { audioBuffers.delete(name); throw e; });
+      audioBuffers.set(name, task);
+    }
+    return audioBuffers.get(name);
+  }
+  function playSound(name, volume = 0.8) {
+    const scene = audioScene;
+    void getSound(name).then(buffer => {
+      if (scene !== audioScene && !name.startsWith("button")) return;
+      const audio = runtime.objects.Audio;
+      if (audio.isSilent) return;
+      const ctx = audio.audioContext;
+      const source = ctx.createBufferSource();
+      const gain = ctx.createGain();
+      source.buffer = buffer; gain.gain.value = volume;
+      source.connect(gain); gain.connect(audio.destinationNode);
+      source.onended = () => { source.disconnect(); gain.disconnect(); };
+      source.start();
+    }).catch(e => console.warn("SIDE ECHO: звук " + name, e));
+  }
+  const playClick = () => playSound("button" + (1 + randomInt(4)), 0.65);
+  const playWriteList = () => playSound("writeList" + (1 + randomInt(3)));
+  const playFax = () => playSound(rnd(["fax", "fax2", "fax3"]));
+  function startAmbient(track = "main_ambient1") {
+    ambientWanted = true;
+    if (ambientSource || ambientPending) return;
+    ambientPending = true;
+    const scene = audioScene;
+    void getSound(track).then(buffer => {
+      if (!ambientWanted || scene !== audioScene) return;
+      const audio = runtime.objects.Audio;
+      const ctx = audio.audioContext;
+      const source = ctx.createBufferSource();
+      const gain = ctx.createGain();
+      source.buffer = buffer; source.loop = true; gain.gain.value = 0.32;
+      source.connect(gain); gain.connect(audio.destinationNode);
+      source.start(); ambientSource = source; ambientGain = gain;
+    }).catch(e => console.warn("SIDE ECHO: ambient", e)).finally(() => {
+      if (scene === audioScene) ambientPending = false;
+    });
+  }
+  function stopAmbient() {
+    ambientWanted = false; ambientPending = false; audioScene++;
+    if (ambientSource) { try { ambientSource.stop(); } catch (_) {} ambientSource.disconnect(); }
+    ambientGain?.disconnect(); ambientSource = null; ambientGain = null;
+  }
+  // Предзагрузка не блокирует старт игры; ошибки звука не ломают механику.
+  function preloadSounds() {
+    for (const name of soundNames) void getSound(name).catch(e => console.warn("SIDE ECHO: preload", name, e));
+  }
+
   let queuedStorage = Promise.resolve();
   let loadForNextGame = null;
   let cleanup = noop;
@@ -137,7 +204,7 @@ runOnStartup((runtime) => {
       afterClose();
     }
 
-    back?.addEventListener("click", close);
+    back?.addEventListener("click", () => { playClick(); close(); });
     return { open, close };
   }
 
@@ -635,6 +702,7 @@ runOnStartup((runtime) => {
     }
 
     folderButton?.addEventListener("click", () => {
+        playClick();
       if (hasDesktopDocuments()) return;
       void requestDocumentsFromClick({ forcePicker: !projectRootHandle })
         .then(async () => {
@@ -728,11 +796,13 @@ runOnStartup((runtime) => {
     }
 
     settingsButton?.addEventListener("click", () => {
+        playClick();
       if (opening) return;
       runtime.goToLayout(SETTINGS_LAYOUT);
     });
 
     newButton?.addEventListener("click", () => {
+        playClick();
       if (opening) return;
       opening = true;
       if (newButton) newButton.isEnabled = false;
@@ -763,6 +833,7 @@ runOnStartup((runtime) => {
     });
 
     continueButton?.addEventListener("click", () => {
+        playClick();
       if (opening || !continueButton.isEnabled) return;
       opening = true;
       if (newButton) newButton.isEnabled = false;
@@ -784,11 +855,13 @@ runOnStartup((runtime) => {
     });
 
     loreButton?.addEventListener("click", () => {
+        playClick();
       if (titleText)
         titleText.text = "ИСТОРИЯ И АВТОРЫ — РАЗДЕЛ ПОКА НЕ ЗАПОЛНЕН";
     });
 
     exitButton?.addEventListener("click", () => {
+        playClick();
       if (titleText) titleText.text = "ЧТОБЫ ВЫЙТИ, ЗАКРОЙТЕ ВКЛАДКУ ИГРЫ";
     });
 
@@ -830,6 +903,7 @@ runOnStartup((runtime) => {
 
     const endMenuButton = get("endMenuButton");
     endMenuButton?.addEventListener("click", async () => {
+        playClick();
       await storageOperation(deleteCheckpoint);
       endScreenStats = null;
       runtime.goToLayout(MENU_LAYOUT);
@@ -840,6 +914,7 @@ runOnStartup((runtime) => {
   // Жизненный цикл layout'ов и инициализация игровой сцены
   // --------------------------------------------------------------------------
   runtime.addEventListener("beforeanylayoutend", () => {
+    stopAmbient();
     cleanup();
     cleanup = noop;
   });
@@ -853,7 +928,10 @@ runOnStartup((runtime) => {
     ) {
       return;
     }
+    preloadSounds();
+    if (layout.name === GAME_LAYOUT) startAmbient();
     if (layout.name === MENU_LAYOUT) {
+      startAmbient("menu_theme");
       await initStartMenu();
       return;
     }
@@ -909,9 +987,17 @@ runOnStartup((runtime) => {
     const coffeeButton = getOne("coffeeButton");
 
     // Кнопки использования расходников на HUD (создай в Construct 3)
-    const useCanButton = getOne("useCanButton");
-    const useCandleButton = getOne("useCandleButton");
-    const useCatFoodButton = getOne("useCatFoodButton");
+    function inventoryButton(name, y, text) {
+      const existing = getOne(name);
+      if (existing || !coffeeButton) return existing;
+      const b = runtime.objects.coffeeButton.createInstance(coffeeButton.layer.name, coffeeButton.x, y);
+      b.width = coffeeButton.width; b.height = coffeeButton.height;
+      b.text = text; b.isVisible = false;
+      return b;
+    }
+    const useCanButton = inventoryButton("useCanButton", 827, "Консервы");
+    const useCandleButton = inventoryButton("useCandleButton", 722, "Свеча");
+    const useCatFoodButton = inventoryButton("useCatFoodButton", 617, "Кошачий корм");
 
     const dialogText = getOne("dialogText");
     const dialogTabRadio = getOne("dialogTabRadio");
@@ -938,6 +1024,7 @@ runOnStartup((runtime) => {
     const endTempButton = getOne("endTempButton");
     const energySegments = getAll("energySegment").sort((a, b) => a.x - b.x);
     const changeFrameButton = getOne("changeFrameButton");
+    
     const shopButton = getOne("shopButton");
     const catFace = getOne("catFace");
 
@@ -970,6 +1057,7 @@ runOnStartup((runtime) => {
     let nextCallTimer = null;
     let isShopDisabled = restoredSave?.isShopDisabled === true;
     let isTutorialPhase = !restoredSave && !isShopDisabled;
+    let firstCallSoundPending = !restoredSave;
 
     let hasBoughtCatFood =
       restoredSave?.hasBoughtCatFood !== undefined
@@ -1001,11 +1089,12 @@ runOnStartup((runtime) => {
 
     // Загружаем инвентарь и активные эффекты
     let coffeeInStock = restoredSave?.inventory?.coffeeInStock ?? false;
-    let cansInStock = restoredSave?.inventory?.cansInStock ?? 0;
-    let candlesInStock = restoredSave?.inventory?.candlesInStock ?? 0;
+    let cansInStock = restoredSave?.inventory?.cansInStock ?? restoredSave?.inventory?.cannedStock ?? 0;
+    let candlesInStock = restoredSave?.inventory?.candlesInStock ?? restoredSave?.inventory?.candleStock ?? 0;
 
-    let canTicks = restoredSave?.activeEffects?.canTicks ?? 0;
-    let candleTicks = restoredSave?.activeEffects?.candleTicks ?? 0;
+    let cannedActive = restoredSave?.consumables?.cannedActive?.filter(n => Number.isInteger(n) && n > 0) ?? (restoredSave?.activeEffects?.canTicks > 0 ? [restoredSave.activeEffects.canTicks] : []);
+    let candleTicks = restoredSave?.consumables?.candleLeft ?? restoredSave?.activeEffects?.candleTicks ?? 0;
+    const usedThisCall = { canned: !!restoredSave?.consumables?.usedThisCall?.canned, candle: !!restoredSave?.consumables?.usedThisCall?.candle };
     let freeQuestionAvailable =
       restoredSave?.activeEffects?.freeQuestionAvailable ?? false;
 
@@ -1102,6 +1191,7 @@ runOnStartup((runtime) => {
     function updateEnergyUI() {
       const energy = varManager.instVars.Energy;
       if (energy === lastDisplayedEnergy) return;
+      if (Number.isFinite(lastDisplayedEnergy) && energy > lastDisplayedEnergy) playSound("energyReFill");
       lastDisplayedEnergy = energy;
       if (energyText) energyText.text = String(energy);
       const ratio = Math.max(0, Math.min(1, energy / MAX_ENERGY));
@@ -1146,10 +1236,12 @@ runOnStartup((runtime) => {
 
     function updateInventoryUI() {
       if (coffeeButton) coffeeButton.isVisible = coffeeInStock;
-      if (useCanButton) useCanButton.isVisible = cansInStock > 0;
-      if (useCandleButton) useCandleButton.isVisible = candlesInStock > 0;
-      if (useCatFoodButton)
+      if (useCanButton) { useCanButton.text = `Съесть консервы (${cansInStock})`; useCanButton.isVisible = cansInStock > 0; }
+      if (useCandleButton) { useCandleButton.text = candleTicks > 0 ? `Свеча горит: ${candleTicks}` : `Зажечь свечу (${candlesInStock})`; useCandleButton.isVisible = candlesInStock > 0 || candleTicks > 0; }
+      if (useCatFoodButton) {
+        useCatFoodButton.text = `Покормить кошку (${varManager.instVars.CatFood})`;
         useCatFoodButton.isVisible = varManager.instVars.CatFood > 0;
+      }
     }
 
     function updateCatUI() {
@@ -1258,7 +1350,10 @@ runOnStartup((runtime) => {
         const l2 = document.createElement("div");
         l2.textContent = `   Кодовое слово: ${p.code_phrase || "??"}`;
         l2.style.color = "#aaaaaa";
-        info.append(l1, l2);
+        const l3 = document.createElement("div");
+        l3.textContent = `Маршрут: ${p.route?.start || "??"} → ${p.route?.end || "??"}`;
+        l3.style.color = "#aaaaaa";
+        info.append(l1, l2, l3);
 
         const button = document.createElement("button");
         button.type = "button";
@@ -1274,6 +1369,7 @@ runOnStartup((runtime) => {
           borderRadius: "4px",
         });
         button.addEventListener("click", () => {
+          playFax();
           crossedCouriers[personIdx] = !crossedCouriers[personIdx];
           applyMailRowState(row, personIdx);
           void saveCheckpoint("action");
@@ -1495,30 +1591,14 @@ runOnStartup((runtime) => {
       callNumber += 1;
       resetQuestions();
 
-      // ПРИМЕНЕНИЕ ЭФФЕКТОВ НАЧАЛА СИГНАЛА
-      if (candleTicks > 0) {
-        candleTicks--;
-        varManager.instVars.Energy = Math.min(
-          MAX_ENERGY,
-          varManager.instVars.Energy + 1,
-        );
-      } else {
-        // Штраф темноты
-        varManager.instVars.Energy = Math.max(
-          0,
-          varManager.instVars.Energy - 1,
-        );
-        varManager.instVars.EnergySpent += 1;
-      }
-
-      if (canTicks > 0) {
-        canTicks--;
-        varManager.instVars.Energy = Math.min(
-          MAX_ENERGY,
-          varManager.instVars.Energy + 1,
-        );
-      }
-
+      usedThisCall.canned = false; usedThisCall.candle = false;
+      freeQuestionAvailable = false;
+      let delta = cannedActive.length;
+      cannedActive = cannedActive.map(n => n - 1).filter(n => n > 0);
+      if (candleTicks > 0) { candleTicks--; delta++; }
+      else { delta--; varManager.instVars.EnergySpent += 1; }
+      varManager.instVars.Energy = Math.max(0, Math.min(MAX_ENERGY, varManager.instVars.Energy + delta));
+      updateInventoryUI();
       updateEnergyUI();
 
       if (varManager.instVars.Energy <= 0) {
@@ -1543,6 +1623,7 @@ runOnStartup((runtime) => {
       }
 
       decisionPending = false;
+      playSound("newCall");
       setRadioFrequency();
 
       chatHistory.length = 0;
@@ -1617,39 +1698,126 @@ runOnStartup((runtime) => {
     const shopCandleText = getOne("shopCandleText");
     const shopMessageText = getOne("shopMessageText");
 
-    const SHOP_PART_NAMES = [
-      "shopPanel",
-      "shopTitleText",
-      "shopCreditsText",
-      "shopMessageText",
-      "shopCoffeeText",
-      "shopCatFoodText",
-      "shopCloseButton",
-      "shopCoffeeBuyButton",
-      "shopCatFoodBuyButton",
-      "shopCanText",
-      "shopCandleText",
-      "shopCanBuyButton",
-      "shopCandleBuyButton",
-    ];
+    const SHOP_PART_NAMES = ["shopPanel", "shopTitleText", "shopCreditsText", "shopCloseButton"];
     const shopParts = SHOP_PART_NAMES.flatMap(getAll);
 
+    let shopList = null;
+    function shopItems() {
+      return [
+        { title: `Кофе (цена: ${COFFEE_PRICE})`, desc: `Восстанавливает ${COFFEE_RESTORE} энергии`,
+          label: coffeeInStock ? "Куплено" : "Купить", buy: buyCoffee },
+        { title: `Кошачий корм (цена: ${CATFOOD_PRICE})`, desc: `Первый вопрос бесплатно, призывает кошку. Запас: ${varManager.instVars.CatFood}/${CATFOOD_MAX}`,
+          label: "Купить", buy: buyCatFood },
+        { title: `Консервы (цена: ${CAN_PRICE})`, desc: `+1 энергии сразу и +1 в начале двух следующих сигналов. Запас: ${cansInStock}/${CAN_MAX}`,
+          label: "Купить", buy: buyCanned },
+        { title: `Свеча (цена: ${CANDLE_PRICE})`, desc: `Горит ${3} сигнала: +1 энергии за сигнал, без штрафа темноты. Запас: ${candlesInStock}/${CANDLE_MAX}`,
+          label: "Купить", buy: buyCandle },
+      ];
+    }
+    function refreshShopList() {
+      if (!shopList) return;
+      shopItems().forEach((it, i) => {
+        const r = shopList.rows[i];
+        if (!r) return;
+        r.title.textContent = it.title; r.desc.textContent = it.desc; r.button.textContent = it.label;
+      });
+    }
+    function mountShopList() {
+      if (shopList || typeof document === "undefined" || runtime.isInWorker) return;
+      const box = document.createElement("div");
+      box.setAttribute("aria-label", "Товары магазина");
+      Object.assign(box.style, {
+        position: "fixed", zIndex: "999991", display: "none", flexDirection: "column", boxSizing: "border-box",
+        margin: "0", background: "transparent", color: "rgb(230, 242, 230)", fontFamily: "Arial, sans-serif", lineHeight: "1.2",
+      });
+      const scroll = document.createElement("div");
+      Object.assign(scroll.style, {
+        flex: "1", minHeight: "0", overflowY: "auto", overflowX: "hidden", padding: "0 0.4em 0 0",
+        overscrollBehavior: "contain", touchAction: "pan-y",
+        scrollbarWidth: "thin", scrollbarColor: "rgba(190, 210, 190, .8) transparent",
+      });
+      const msg = document.createElement("div");
+      Object.assign(msg.style, { flex: "none", minHeight: "1.4em", paddingTop: "0.3em", color: "#ffe9a8" });
+      const rows = shopItems().map((it) => {
+        const wrap = document.createElement("div");
+        Object.assign(wrap.style, {
+          display: "flex", alignItems: "center", gap: "0.8em", boxSizing: "border-box",
+          marginBottom: "0.6em", padding: "0.55em 0.8em",
+          background: "#181f24", border: "2px solid #3c4e46", borderRadius: "4px",
+        });
+        const info = document.createElement("div");
+        info.style.flex = "1";
+        const title = document.createElement("div");
+        Object.assign(title.style, { fontWeight: "bold", color: "#e6f2e6" });
+        const desc = document.createElement("div");
+        Object.assign(desc.style, { fontSize: "0.8em", color: "#b9c9bb" });
+        info.append(title, desc);
+        const button = document.createElement("button");
+        button.type = "button";
+        Object.assign(button.style, {
+          flex: "none", cursor: "pointer", font: "inherit", padding: "0.3em 0.9em",
+          color: "#e6f2e6", background: "rgba(40, 70, 50, .9)", border: "1px solid #84e6a6", borderRadius: "6px",
+        });
+        button.addEventListener("click", () => {
+        playClick();
+          if (runtime.globalVars.shopOpen !== 1) return;
+          shopItems()[rows.indexOf(row)]?.buy();
+        });
+        wrap.append(info, button);
+        scroll.appendChild(wrap);
+        const row = { title, desc, button };
+        return row;
+      });
+      box.append(scroll, msg);
+      document.body.appendChild(box);
+      shopList = { box, scroll, msg, rows };
+      refreshShopList();
+      window.addEventListener("resize", syncShopList);
+    }
+    function unmountShopList() {
+      if (typeof window !== "undefined") window.removeEventListener("resize", syncShopList);
+      shopList?.box.remove();
+      shopList = null;
+    }
+    // ставит список на область панели магазина (панель растягивается на весь экран)
+    function syncShopList() {
+      const panel = getOne("shopPanel");
+      if (runtime.globalVars.shopOpen !== 1 || !panel) { if (shopList) shopList.box.style.display = "none"; return; }
+      if (!shopList) mountShopList();
+      if (!shopList) return;
+      const L = 0.059, R = 0.941, T = 0.271, B = 0.93;
+      const left = panel.x - panel.width / 2, top = panel.y - panel.height / 2;
+      const [x1, y1] = panel.layer.layerToCssPx(left + L * panel.width, top + T * panel.height);
+      const [x2, y2] = panel.layer.layerToCssPx(left + R * panel.width, top + B * panel.height);
+      const w = x2 - x1, h = y2 - y1;
+      if (!(w > 0 && h > 0)) { shopList.box.style.display = "none"; return; }
+      const pxPerUnit = w / ((R - L) * panel.width);
+      const designScale = Math.min(panel.width / 1080, panel.height / 621);
+      Object.assign(shopList.box.style, {
+        display: "flex", left: `${x1}px`, top: `${y1}px`, width: `${w}px`, height: `${h}px`,
+        fontSize: `${Math.max(12, 30 * designScale * pxPerUnit)}px`,
+      });
+    }
     let messageTimer = null;
 
-    function showShopMessage(text) {
+    function showShopMessage(text, success = false) {
+      playSound(success ? "itemBuy" : "cantBuy");
+      if (shopList) shopList.msg.textContent = text;
       if (!shopMessageText) return;
       shopMessageText.text = text;
       clearTimeout(messageTimer);
       messageTimer = setTimeout(() => {
         shopMessageText.text = "";
+        if (shopList) shopList.msg.textContent = "";
       }, 1800);
     }
 
     function refreshShopTexts() {
+      refreshShopList();
       if (shopCoffeeText)
         shopCoffeeText.text = `Кофе (цена: ${COFFEE_PRICE}) ${coffeeInStock ? "— куплен" : ""}\n+${COFFEE_RESTORE} энергии`;
       if (shopCatFoodText)
-        shopCatFoodText.text = `Корм (цена: ${CATFOOD_PRICE})\nЗапас: ${varManager.instVars.CatFood}/${CATFOOD_MAX}`;
+        shopCatFoodText.text = `Корм (цена: ${CATFOOD_PRICE})\nПервый вопрос бесплатно. Запас: ${varManager.instVars.CatFood}/${CATFOOD_MAX}`;
       if (shopCanText)
         shopCanText.text = `Консервы (цена: ${CAN_PRICE})\nЗапас: ${cansInStock}/${CAN_MAX}`;
       if (shopCandleText)
@@ -1680,6 +1848,7 @@ runOnStartup((runtime) => {
 - В начале игры вам доступен магазин. Вы можете приобрести необходимые товары: кофе, консервы, корм для кошки и свечи.
 - Магазин будет доступен только в начале игры. После его закрытия сделать новые покупки не получится: поставки на «Маяк» осуществляются только один раз за смену.
 - Распределите имеющиеся ресурсы разумно — пополнить запасы позже не удастся.
+- Консервы: +1 сразу и +1 в начале двух следующих сигналов. Свеча: +1 за каждый из трёх следующих сигналов, без штрафа темноты. Без свечи теряется 1 энергия. Используйте до первого вопроса или прибора, не чаще одного раза за сигнал.
 
 2. Получите сигнал
 - Примите вызов и выслушайте абонента.
@@ -1696,7 +1865,7 @@ runOnStartup((runtime) => {
 Помните: приборы помогают анализировать сигнал, но не определяют автоматически, человек перед вами или Эхо.
 
 5. Не забывайте о кошке
-- Кошку можно покормить. Если она сыта, то может устроиться у вас на коленях.
+- Используйте корм до первого вопроса или прибора: кошка придёт, а первый вопрос текущего сигнала будет бесплатным. Не более одной порции за сигнал.
 - Иногда кошка ведёт себя странно без видимой причины. Учитывайте, что кошки чувствительнее людей и острее реагируют на различного рода аномалии.
 
 6. Примите решение
@@ -1704,7 +1873,7 @@ runOnStartup((runtime) => {
 - Или откажите в доступе, если подозреваете подделку.
 
 7. Следите за состоянием Рауля
-- Кофе восстанавливает энергию. Её истощение приводит к снижению рассудка. Остерегайтесь темноты!
+- Кофе восстанавливает 15 энергии, но не выше максимума. Её истощение приводит к снижению рассудка. Остерегайтесь темноты!
 
 Главное правило — не доверяйте одному признаку.
 Сопоставляйте ответы, документы и звуковые улики. Даже привычные вещи вокруг могут оказаться не такими надёжными, как кажется.
@@ -1972,12 +2141,14 @@ runOnStartup((runtime) => {
         shopMessageText.moveToTop();
       if (shopMessageText) shopMessageText.text = "";
       refreshShopTexts();
+      syncShopList();
     }
 
     function closeShop() {
       if (runtime.globalVars.shopOpen === 0) return;
       runtime.globalVars.shopOpen = 0;
       setVisible(shopParts, false);
+      syncShopList();
       uiToHideInShop.forEach((b) => {
         b.isVisible = savedDomVisibility.has(b)
           ? savedDomVisibility.get(b)
@@ -1986,6 +2157,11 @@ runOnStartup((runtime) => {
       updateInventoryUI();
 
       updateCatUI();
+
+      if (firstCallSoundPending && !isTutorialPhase && !overlay) {
+        firstCallSoundPending = false;
+        playSound("newCall");
+      }
 
       if (!isShopDisabled) {
         isShopDisabled = true;
@@ -2045,11 +2221,6 @@ runOnStartup((runtime) => {
       updateCatUI();
     }
 
-    const playClick = () => {
-      try {
-        runtime.callFunction("PlayClick");
-      } catch (e) {}
-    };
     function goToStartMenu() {
       runtime.goToLayout(MENU_LAYOUT);
     }
@@ -2088,13 +2259,15 @@ runOnStartup((runtime) => {
 
     if (hintButton)
       hintButton.addEventListener("click", () => {
-        if (overlay || runtime.globalVars.isTransitioning === 1) return;
         playClick();
+        if (overlay || runtime.globalVars.isTransitioning === 1) return;
+
         openHint();
       });
     if (hintCloseButton)
       hintCloseButton.addEventListener("click", () => {
         playClick();
+
         closeHint();
       });
 
@@ -2103,14 +2276,16 @@ runOnStartup((runtime) => {
     // ------------------------------------------------------------------------
     const radioClickAllowed = () =>
       !decisionPending &&
+      !firstCallSoundPending &&
       runtime.globalVars.isTransitioning !== 1 &&
       runtime.globalVars.shopOpen !== 1 &&
       !overlay;
 
     if (askButton)
       askButton.addEventListener("click", () => {
-        if (!radioClickAllowed()) return;
         playClick();
+        if (!radioClickAllowed()) return;
+
         dialogTab = dialogTab === "questions" ? "radio" : "questions";
         hoveredQuestion = -1;
         renderDialog();
@@ -2147,8 +2322,10 @@ runOnStartup((runtime) => {
     // ПРИМЕНЕНИЕ ШТРАФА ЭХО ПРИ ПРИНЯТИИ РЕШЕНИЯ
     if (transferButton)
       transferButton.addEventListener("click", () => {
-        if (!radioClickAllowed()) return;
         playClick();
+        if (!radioClickAllowed()) return;
+        playSound("cordsSent");
+
         if (currentPerson.isEcho) {
           varManager.instVars.ZonesLost += 1;
           applyDecisionPenalty();
@@ -2163,8 +2340,10 @@ runOnStartup((runtime) => {
 
     if (declineButton)
       declineButton.addEventListener("click", () => {
-        if (!radioClickAllowed()) return;
         playClick();
+        if (!radioClickAllowed()) return;
+        playSound("cordsNotSent");
+
         if (!currentPerson.isEcho) {
           varManager.instVars.CouriersLost += 1;
         } else {
@@ -2179,6 +2358,7 @@ runOnStartup((runtime) => {
     let leavingToMenu = false;
     if (settingsButton)
       settingsButton.addEventListener("click", async () => {
+        playClick();
         if (
           leavingToMenu ||
           overlay ||
@@ -2187,7 +2367,7 @@ runOnStartup((runtime) => {
           return;
         leavingToMenu = true;
         settingsButton.isEnabled = false;
-        playClick();
+
         let saved = await saveCheckpoint("settings");
         if (!saved) {
           try {
@@ -2206,14 +2386,16 @@ runOnStartup((runtime) => {
 
     if (endTempButton)
       endTempButton.addEventListener("click", () => {
-        if (overlay || runtime.globalVars.isTransitioning === 1) return;
         playClick();
+        if (overlay || runtime.globalVars.isTransitioning === 1) return;
+
         openEndScreen();
       });
 
     if (endMenuButton)
       endMenuButton.addEventListener("click", async () => {
         playClick();
+
         await storageOperation(deleteCheckpoint);
         goToStartMenu();
       });
@@ -2231,7 +2413,12 @@ runOnStartup((runtime) => {
     // ------------------------------------------------------------------------
     // Кадровые обновления: позиционирование, таймеры и контроль энергии
     // ------------------------------------------------------------------------
+    // Звук Turn только при фактическом начале перехода между комнатами.
+    let wasTurning = false;
     onRuntime("tick2", () => {
+      const turning = runtime.globalVars.isTransitioning === 1;
+      if (turning && !wasTurning) playSound("turn");
+      wasTurning = turning;
       if (runtime.globalVars.shopOpen === 1) centerPartsOnScreen(shopParts);
 
       if (startHintTicks > 0 && --startHintTicks === 0) {
@@ -2297,6 +2484,7 @@ runOnStartup((runtime) => {
 
     if (shopButton)
       shopButton.addEventListener("click", () => {
+        playClick();
         if (runtime.globalVars.isTransitioning === 1) return;
         openShop();
       });
@@ -2308,78 +2496,47 @@ runOnStartup((runtime) => {
     }
 
     if (shopCloseButton) {
-      shopCloseButton.addEventListener("click", requestCloseShop);
+      shopCloseButton.addEventListener("click", () => { playClick(); requestCloseShop(); });
     }
 
-    // Покупки доступны только при открытом магазине и достаточном балансе.
-    if (shopCoffeeBuyButton)
-      shopCoffeeBuyButton.addEventListener("click", () => {
-        if (
-          runtime.globalVars.shopOpen === 0 ||
-          coffeeInStock ||
-          varManager.instVars.Credits < COFFEE_PRICE
-        )
-          return;
-        varManager.instVars.Credits -= COFFEE_PRICE;
-        coffeeInStock = true;
-        updateCreditsUI();
-        showShopMessage("Кофе куплен");
-        refreshShopTexts();
-        void saveCheckpoint("purchase");
-      });
+    function buyCoffee() {
+      if (runtime.globalVars.shopOpen === 0) return;
+      if (coffeeInStock) { showShopMessage("Кофе уже куплен"); return; }
+      if (varManager.instVars.Credits < COFFEE_PRICE) { showShopMessage("Не хватает талонов"); return; }
+      varManager.instVars.Credits -= COFFEE_PRICE; coffeeInStock = true;
+      updateCreditsUI(); showShopMessage("Кофе куплен", true); refreshShopTexts();
+      void saveCheckpoint("purchase");
+    }
 
-    if (shopCanBuyButton)
-      shopCanBuyButton.addEventListener("click", () => {
-        if (
-          runtime.globalVars.shopOpen === 0 ||
-          cansInStock >= CAN_MAX ||
-          varManager.instVars.Credits < CAN_PRICE
-        )
-          return;
-        varManager.instVars.Credits -= CAN_PRICE;
-        cansInStock += 1;
-        updateCreditsUI();
-        showShopMessage("Консервы куплены");
-        refreshShopTexts();
-        void saveCheckpoint("purchase");
-      });
+    function buyCatFood() {
+      if (runtime.globalVars.shopOpen === 0) return;
+      if (varManager.instVars.CatFood >= CATFOOD_MAX) { showShopMessage("Корма больше нет в наличии"); return; }
+      if (varManager.instVars.Credits < CATFOOD_PRICE) { showShopMessage("Не хватает талонов"); return; }
+      varManager.instVars.Credits -= CATFOOD_PRICE;
+      varManager.instVars.CatFood += 1;
 
-    if (shopCandleBuyButton)
-      shopCandleBuyButton.addEventListener("click", () => {
-        if (
-          runtime.globalVars.shopOpen === 0 ||
-          candlesInStock >= CANDLE_MAX ||
-          varManager.instVars.Credits < CANDLE_PRICE
-        )
-          return;
-        varManager.instVars.Credits -= CANDLE_PRICE;
-        candlesInStock += 1;
-        updateCreditsUI();
-        showShopMessage("Свечи куплены");
-        refreshShopTexts();
-        void saveCheckpoint("purchase");
-      });
+      showShopMessage("Корм куплен", true);
+      void saveCheckpoint("action");
+      updateCreditsUI(); refreshShopTexts();
+    }
 
-    if (shopCatFoodBuyButton)
-      shopCatFoodBuyButton.addEventListener("click", () => {
-        if (
-          runtime.globalVars.shopOpen === 0 ||
-          varManager.instVars.CatFood >= CATFOOD_MAX ||
-          varManager.instVars.Credits < CATFOOD_PRICE
-        )
-          return;
-        varManager.instVars.Credits -= CATFOOD_PRICE;
-        varManager.instVars.CatFood += 1;
+    function buyCanned() {
+      if (runtime.globalVars.shopOpen === 0) return;
+      if (cansInStock >= CAN_MAX) { showShopMessage("Консервов больше нет в наличии"); return; }
+      if (varManager.instVars.Credits < CAN_PRICE) { showShopMessage("Не хватает талонов"); return; }
+      varManager.instVars.Credits -= CAN_PRICE; cansInStock += 1;
+      updateCreditsUI(); showShopMessage("Консервы куплены", true); refreshShopTexts();
+      void saveCheckpoint("purchase");
+    }
 
-        hasBoughtCatFood = true;
-        catState = 1;
-        updateCatUI();
-
-        showShopMessage("Корм куплен. Кошка теперь с тобой.");
-        void saveCheckpoint("action");
-        updateCreditsUI();
-        refreshShopTexts();
-      });
+    function buyCandle() {
+      if (runtime.globalVars.shopOpen === 0) return;
+      if (candlesInStock >= CANDLE_MAX) { showShopMessage("Свечей больше нет в наличии"); return; }
+      if (varManager.instVars.Credits < CANDLE_PRICE) { showShopMessage("Не хватает талонов"); return; }
+      varManager.instVars.Credits -= CANDLE_PRICE; candlesInStock += 1;
+      updateCreditsUI(); showShopMessage("Свеча куплена", true); refreshShopTexts();
+      void saveCheckpoint("purchase");
+    }
 
     onRuntime("keydown", (e) => {
       if (e.key !== "Escape") return;
@@ -2396,6 +2553,7 @@ runOnStartup((runtime) => {
     // ------------------------------------------------------------------------
     if (coffeeButton) {
       coffeeButton.addEventListener("click", () => {
+        playClick();
         if (
           runtime.globalVars.isTransitioning === 1 ||
           runtime.globalVars.shopOpen === 1 ||
@@ -2417,67 +2575,60 @@ runOnStartup((runtime) => {
       });
     }
 
-    if (useCanButton) {
-      useCanButton.addEventListener("click", () => {
-        if (
-          runtime.globalVars.isTransitioning === 1 ||
-          runtime.globalVars.shopOpen === 1 ||
-          cansInStock <= 0 ||
-          overlay
-        )
-          return;
-        cansInStock -= 1;
-        canTicks = 2;
-        varManager.instVars.Energy = Math.min(
-          MAX_ENERGY,
-          varManager.instVars.Energy + 1,
-        );
-        updateEnergyUI();
-        showSaveNotice("Съедены консервы (+1 сразу, +1 в 2 след.)", false);
-        if (cansInStock <= 0) useCanButton.isVisible = false;
-        void saveCheckpoint("action");
-      });
+    // «между сигналами»: до первого вопроса и прибора в текущем сигнале
+    function canUseBetweenSignals() {
+      if (isGameOver || decisionPending || overlay || runtime.globalVars.isTransitioning === 1 || runtime.globalVars.shopOpen === 1) return false;
+      if (questionsAsked.some(Boolean) || devicesUsed.some(Boolean)) {
+        showSaveNotice("Это можно только между сигналами", true);
+        return false;
+      }
+      return true;
     }
 
-    if (useCandleButton) {
-      useCandleButton.addEventListener("click", () => {
-        if (
-          runtime.globalVars.isTransitioning === 1 ||
-          runtime.globalVars.shopOpen === 1 ||
-          candlesInStock <= 0 ||
-          overlay
-        )
-          return;
-        candlesInStock -= 1;
-        candleTicks = 3;
-        updateEnergyUI();
-        showSaveNotice("Свечи зажжены (3 сигнала)", false);
-        if (candlesInStock <= 0) useCandleButton.isVisible = false;
+    if (useCanButton)
+      useCanButton.addEventListener("click", () => {
+        playClick();
+        if (cansInStock <= 0 || !canUseBetweenSignals()) return;
+        if (usedThisCall.canned) { showSaveNotice("Консервы: не больше 1 раза за сигнал", true); return; }
+        if (varManager.instVars.Energy >= MAX_ENERGY) { showSaveNotice("Энергия уже на максимуме", true); return; }
+        cansInStock -= 1; usedThisCall.canned = true;
+        cannedActive.push(2);
+        varManager.instVars.Energy = Math.min(MAX_ENERGY, varManager.instVars.Energy + 1);
+        updateEnergyUI(); updateInventoryUI();
         void saveCheckpoint("action");
       });
-    }
+
+    if (useCandleButton)
+      useCandleButton.addEventListener("click", () => {
+        playClick();
+        if (candlesInStock <= 0 || !canUseBetweenSignals()) return;
+        if (candleTicks > 0) { showSaveNotice("Свеча уже горит", true); return; }
+        if (usedThisCall.candle) { showSaveNotice("Свеча: не больше 1 раза за сигнал", true); return; }
+        candlesInStock -= 1; usedThisCall.candle = true;
+        candleTicks = 3;   // действует со следующего сигнала
+        updateInventoryUI();
+        void saveCheckpoint("action");
+      });
 
     if (useCatFoodButton) {
       useCatFoodButton.addEventListener("click", () => {
-        if (
-          runtime.globalVars.isTransitioning === 1 ||
-          runtime.globalVars.shopOpen === 1 ||
-          varManager.instVars.CatFood <= 0 ||
-          overlay
-        )
-          return;
+        playClick();
+        if (varManager.instVars.CatFood <= 0 || !canUseBetweenSignals()) return;
+        if (freeQuestionAvailable) { showSaveNotice("Корм уже использован для этого сигнала", true); return; }
         varManager.instVars.CatFood -= 1;
         freeQuestionAvailable = true;
+        hasBoughtCatFood = true;
+        catState = 1;
         updateCatUI();
-        showSaveNotice("Кошка накормлена. След. вопрос бесплатный.", false);
-        if (varManager.instVars.CatFood <= 0)
-          useCatFoodButton.isVisible = false;
+        updateInventoryUI();
+        showSaveNotice("Кошка накормлена. Первый вопрос бесплатный.", false);
         void saveCheckpoint("action");
       });
     }
 
     energyButtons.forEach((button, index) => {
       button.addEventListener("click", () => {
+        playClick();
         if (
           isGameOver ||
           runtime.globalVars.isTransitioning === 1 ||
@@ -2502,6 +2653,7 @@ runOnStartup((runtime) => {
           return;
         }
 
+        playSound("device");
         devicesUsed[index] = true;
         showDevice(index);
         varManager.instVars.Energy -= cost;
@@ -2587,6 +2739,7 @@ runOnStartup((runtime) => {
 
     // Общая логика галочки и крестика, включая реакцию кошки на отметку об Эхо.
     function setListMark(index, mark) {
+      playWriteList();
       listMarks[index] = listMarks[index] === mark ? 0 : mark;
       renderListChecks();
       void saveCheckpoint("action");
@@ -2639,7 +2792,8 @@ runOnStartup((runtime) => {
           candlesInStock,
           catFood: varManager.instVars.CatFood,
         },
-        activeEffects: { canTicks, candleTicks, freeQuestionAvailable },
+        activeEffects: { canTicks: Math.max(0, ...cannedActive), candleTicks, freeQuestionAvailable },
+        consumables: { cannedActive: cannedActive.slice(), candleLeft: candleTicks, usedThisCall: { ...usedThisCall } },
         dialog: {
           tab: dialogTab === "questions" ? "radio" : dialogTab,
           device: currentDevice,
@@ -2722,6 +2876,7 @@ runOnStartup((runtime) => {
 
       if (isPointerOver(listButton, e.clientX, e.clientY)) {
         const expanded = !listPanel.isVisible;
+        playSound(expanded ? "openList" : "closeList");
         listPanel.isVisible = expanded;
         if (listCloseButton) listCloseButton.isVisible = expanded;
         renderListChecks();
@@ -2730,6 +2885,7 @@ runOnStartup((runtime) => {
       }
 
       if (isPointerOver(dialogTabRadio, e.clientX, e.clientY)) {
+        playClick();
         if (dialogTab !== "radio" && dialogTab !== "questions") {
           dialogTab = "radio";
           hoveredQuestion = -1;
@@ -2738,6 +2894,7 @@ runOnStartup((runtime) => {
         return;
       }
       if (isPointerOver(dialogTabDevices, e.clientX, e.clientY)) {
+        playClick();
         if (dialogTab !== "devices") {
           dialogTab = "devices";
           hoveredQuestion = -1;
@@ -2746,6 +2903,7 @@ runOnStartup((runtime) => {
         return;
       }
       if (isPointerOver(dialogTabListOfExOnes, e.clientX, e.clientY)) {
+        playClick();
         if (dialogTab !== "mail") {
           dialogTab = "mail";
           hoveredQuestion = -1;
@@ -2756,12 +2914,14 @@ runOnStartup((runtime) => {
 
       const clickedQuestion = questionAt(e.clientX, e.clientY);
       if (clickedQuestion >= 0) {
+        playClick();
         askQuestion(clickedQuestion);
         return;
       }
       if (!listPanel.isVisible) return;
 
       if (isPointerOver(listCloseButton, e.clientX, e.clientY)) {
+        playSound("closeList");
         listPanel.isVisible = false;
         if (listCloseButton) listCloseButton.isVisible = false;
         setListParts(false);
@@ -2797,6 +2957,7 @@ runOnStartup((runtime) => {
     });
 
     onRuntime("tick", syncMailScroller);
+    onRuntime("tick", syncShopList);
 
     if (!restoredSave && chatHistory.length === 0) {
       if (currentSpeaker)
@@ -2848,6 +3009,7 @@ runOnStartup((runtime) => {
     cleanup = () => {
       unmountHintScroller();
       unmountMailScroller();
+      unmountShopList();
       for (const [name, cb] of runtimeListeners)
         runtime.removeEventListener(name, cb);
       clearTimeout(creditsFlashTimer);

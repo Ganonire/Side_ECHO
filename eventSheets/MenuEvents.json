@@ -18,6 +18,18 @@
 				}
 			],
 			"sid": 299708899518075
+		},
+		{
+			"eventType": "block",
+			"conditions": [
+				{
+					"id": "on-start-of-layout",
+					"objectClass": "System",
+					"sid": 549852404699490
+				}
+			],
+			"actions": [],
+			"sid": 156383255348354
 		}
 	],
 	"sid": 914836913053064

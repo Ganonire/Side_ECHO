@@ -7,26 +7,16 @@
 			"subLayers": [],
 			"instances": [
 				{
-					"type": "tiledBackground",
+					"type": "table",
 					"properties": {
 						"initially-visible": true,
-						"origin": "top-left",
-						"wrap-horizontal": "repeat",
-						"wrap-vertical": "repeat",
-						"image-offset-x": 0,
-						"image-offset-y": 0,
-						"image-scale-x": 1,
-						"image-scale-y": 1,
-						"image-angle": 0,
-						"enable-tile-randomization": false,
-						"x-random": 1,
-						"y-random": 1,
-						"angle-random": 1,
-						"blend-margin-x": 0.1,
-						"blend-margin-y": 0.1
+						"initial-animation": "Default",
+						"initial-frame": 0,
+						"enable-collisions": true,
+						"live-preview": false
 					},
-					"uid": 78,
-					"sid": 113419792422616,
+					"uid": 34,
+					"sid": 136992055474244,
 					"tags": "",
 					"instanceVariables": {},
 					"behaviors": {},
@@ -34,17 +24,17 @@
 					"showing": true,
 					"locked": false,
 					"world": {
-						"x": -9.130828857421875,
-						"y": -3.32769775390625,
-						"width": 3849,
-						"height": 1088,
-						"originX": 0,
-						"originY": 0,
+						"x": 960.9207713231596,
+						"y": 536.5096812497943,
+						"width": 1916.2349598335963,
+						"height": 1069.4624309355045,
+						"originX": 0.5,
+						"originY": 0.5,
 						"color": [
 							1,
 							1,
 							1,
-							1
+							0.5
 						],
 						"z": 0,
 						"angle": 0
@@ -2759,9 +2749,9 @@
 				1
 			],
 			"backgroundColor": [
-				1,
-				1,
-				1,
+				0,
+				0,
+				0,
 				1
 			],
 			"isTransparent": false,
