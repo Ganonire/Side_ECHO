@@ -19,6 +19,7 @@ runOnStartup((runtime) => {
 
   const GAME_LAYOUT = "Layout 1";
   const MENU_LAYOUT = "StartMenu";
+  const SETTINGS_LAYOUT = "SettingsMenu";
   const SETTINGS_TYPES = [
     "endPanel",
     "settingsTitleText",
@@ -586,6 +587,78 @@ runOnStartup((runtime) => {
   }
 
   // --------------------------------------------------------------------------
+  // Общие элементы настроек
+  // --------------------------------------------------------------------------
+  function wireSaveFolderControls({ folderButton, infoText }) {
+    async function updateFolderInfo() {
+      if (!infoText) return;
+      if (hasDesktopDocuments()) {
+        infoText.text = `СОХРАНЕНИЯ:\n${SAVE_FILENAME}`;
+        if (folderButton) {
+          folderButton.isEnabled = false;
+          folderButton.isVisible = false;
+        }
+      } else if (!supportsPreviewDocuments()) {
+        infoText.text = "Запись в папку недоступна в этом режиме.";
+        if (folderButton) folderButton.isEnabled = false;
+      } else if (
+        getNativeSaveTag() === PREVIEW_PICKER_TAG ||
+        (await hasDocumentsPermission())
+      ) {
+        infoText.text = `ПАПКА ПОДКЛЮЧЕНА\n${SAVE_FILENAME}`;
+        if (folderButton) folderButton.isEnabled = true;
+      } else {
+        infoText.text = "В Preview один раз выбери папку для сохранений.";
+        if (folderButton) folderButton.isEnabled = true;
+      }
+      if (saveFolderProblem) infoText.text += `\n${saveFolderProblem}`;
+    }
+
+    folderButton?.addEventListener("click", () => {
+      if (hasDesktopDocuments()) return;
+      void requestDocumentsFromClick({ forcePicker: !projectRootHandle })
+        .then(async () => {
+          saveFolderProblem = "";
+          await updateFolderInfo();
+        })
+        .catch(async (e) => {
+          saveFolderProblem = e?.message || String(e);
+          await updateFolderInfo();
+        });
+    });
+
+    return { updateFolderInfo };
+  }
+
+  async function initSettingsMenu() {
+    const get = (name) => runtime.objects[name]?.getFirstInstance() ?? null;
+    const folderButton = get("settingsPickSaveFolderButton");
+    const infoText = get("settingsInfoText");
+    const saveFolder = wireSaveFolderControls({ folderButton, infoText });
+
+    let settingsUI;
+    try {
+      settingsUI = createSettingsController({
+        beforeOpen: () => true,
+        afterClose: () => runtime.goToLayout(MENU_LAYOUT),
+      });
+      settingsUI.open();
+    } catch (e) {
+      console.error("SIDE ECHO: не удалось создать экран настроек", e);
+      runtime.goToLayout(MENU_LAYOUT);
+      return;
+    }
+
+    const settingsEscape = (e) => {
+      if (e.key === "Escape") settingsUI.close();
+    };
+    runtime.addEventListener("keydown", settingsEscape);
+    cleanup = () => runtime.removeEventListener("keydown", settingsEscape);
+
+    await saveFolder.updateFolderInfo();
+  }
+
+  // --------------------------------------------------------------------------
   // Главное меню
   // --------------------------------------------------------------------------
   async function initStartMenu() {
@@ -617,51 +690,6 @@ runOnStartup((runtime) => {
       titleText,
     ].filter(Boolean);
 
-    let settingsUI;
-    try {
-      settingsUI = createSettingsController({
-        beforeOpen: () => {
-          setVisible(menuButtons, false);
-          return true;
-        },
-        afterClose: () => {
-          setVisible(menuButtons, true);
-        },
-      });
-    } catch (e) {
-      console.error("SIDE ECHO: не удалось создать окно настроек", e);
-      settingsUI = {
-        open: () => {
-          if (titleText) titleText.text = "ОШИБКА ОКНА НАСТРОЕК";
-        },
-        close: () => {},
-      };
-    }
-
-    async function updateFolderInfo() {
-      if (!infoText) return;
-      if (hasDesktopDocuments()) {
-        infoText.text = `СОХРАНЕНИЯ:\n${SAVE_FILENAME}`;
-        if (folderButton) {
-          folderButton.isEnabled = false;
-          folderButton.isVisible = false;
-        }
-      } else if (!supportsPreviewDocuments()) {
-        infoText.text = "Запись в папку недоступна в этом режиме.";
-        if (folderButton) folderButton.isEnabled = false;
-      } else if (
-        getNativeSaveTag() === PREVIEW_PICKER_TAG ||
-        (await hasDocumentsPermission())
-      ) {
-        infoText.text = `ПАПКА ПОДКЛЮЧЕНА\n${SAVE_FILENAME}`;
-        if (folderButton) folderButton.isEnabled = true;
-      } else {
-        infoText.text = "В Preview один раз выбери папку для сохранений.";
-        if (folderButton) folderButton.isEnabled = true;
-      }
-      if (saveFolderProblem) infoText.text += `\n${saveFolderProblem}`;
-    }
-
     async function refreshCheckpoint() {
       try {
         checkpoint = await readCheckpoint();
@@ -670,36 +698,12 @@ runOnStartup((runtime) => {
         console.warn("SIDE ECHO: не удалось прочитать сохранение", e);
       }
       if (continueButton) continueButton.isEnabled = !!checkpoint;
-      await updateFolderInfo();
     }
 
     settingsButton?.addEventListener("click", () => {
       if (opening) return;
-      settingsUI.open();
-      if (hasDesktopDocuments() && folderButton) folderButton.isVisible = false;
-      void updateFolderInfo().catch((e) =>
-        console.warn("SIDE ECHO: настройки папки", e),
-      );
+      runtime.goToLayout(SETTINGS_LAYOUT);
     });
-
-    folderButton?.addEventListener("click", () => {
-      if (hasDesktopDocuments()) return;
-      void requestDocumentsFromClick({ forcePicker: !projectRootHandle })
-        .then(async () => {
-          saveFolderProblem = "";
-          await refreshCheckpoint();
-        })
-        .catch(async (e) => {
-          saveFolderProblem = e?.message || String(e);
-          await updateFolderInfo();
-        });
-    });
-
-    const menuEscape = (e) => {
-      if (e.key === "Escape") settingsUI.close();
-    };
-    runtime.addEventListener("keydown", menuEscape);
-    cleanup = () => runtime.removeEventListener("keydown", menuEscape);
 
     newButton?.addEventListener("click", () => {
       if (opening) return;
@@ -791,9 +795,19 @@ runOnStartup((runtime) => {
   });
 
   runtime.addEventListener("beforeanylayoutstart", async ({ layout }) => {
-    if (layout.name !== MENU_LAYOUT && layout.name !== GAME_LAYOUT) return;
+    if (
+      layout.name !== MENU_LAYOUT &&
+      layout.name !== SETTINGS_LAYOUT &&
+      layout.name !== GAME_LAYOUT
+    ) {
+      return;
+    }
     if (layout.name === MENU_LAYOUT) {
       await initStartMenu();
+      return;
+    }
+    if (layout.name === SETTINGS_LAYOUT) {
+      await initSettingsMenu();
       return;
     }
     const restoredSave = loadForNextGame;

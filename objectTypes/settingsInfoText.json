@@ -2,7 +2,7 @@
 	"name": "settingsInfoText",
 	"plugin-id": "Text",
 	"sid": 587235224569755,
-	"isGlobal": false,
+	"isGlobal": true,
 	"editorNewInstanceIsReplica": true,
 	"instanceVariables": [],
 	"behaviorTypes": [],

@@ -2,7 +2,7 @@
 	"name": "settingsPickSaveFolderButton",
 	"plugin-id": "Button",
 	"sid": 131844467276350,
-	"isGlobal": false,
+	"isGlobal": true,
 	"editorNewInstanceIsReplica": true,
 	"instanceVariables": [],
 	"behaviorTypes": []

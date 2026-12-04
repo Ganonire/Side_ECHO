@@ -24,10 +24,10 @@
 					"showing": true,
 					"locked": false,
 					"world": {
-						"x": 953,
-						"y": 538,
-						"width": 1920,
-						"height": 1080,
+						"x": 962,
+						"y": 577,
+						"width": 1894,
+						"height": 860,
 						"originX": 0.5,
 						"originY": 0.5,
 						"color": [
@@ -336,9 +336,9 @@
 					"locked": false,
 					"world": {
 						"x": 375,
-						"y": 451,
+						"y": -325,
 						"width": 1140,
-						"height": 91,
+						"height": 272,
 						"originX": 0,
 						"originY": 0,
 						"color": [
@@ -369,10 +369,10 @@
 					"showing": false,
 					"locked": false,
 					"world": {
-						"x": 1034,
-						"y": 482,
-						"width": 1910,
-						"height": 1070,
+						"x": 962,
+						"y": 649,
+						"width": 1671.25,
+						"height": 1664.4444444444443,
 						"originX": 0.5,
 						"originY": 0.5,
 						"color": [
@@ -383,126 +383,6 @@
 						],
 						"z": 0,
 						"angle": 0
-					}
-				},
-				{
-					"type": "settingsTitleText",
-					"properties": {
-						"text": "НАСТРОЙКИ",
-						"enable-bbcode": false,
-						"font": "Arial",
-						"size": 68,
-						"line-height": 0,
-						"bold": true,
-						"italic": false,
-						"color": [
-							0.83,
-							0.94,
-							0.87,
-							1
-						],
-						"horizontal-alignment": "center",
-						"vertical-alignment": "center",
-						"wrapping": "word",
-						"text-direction": "ltr",
-						"icon-set": -1,
-						"initially-visible": false,
-						"origin": "top-left",
-						"read-aloud": false
-					},
-					"uid": 74,
-					"sid": 686028377155751,
-					"tags": "",
-					"instanceVariables": {},
-					"behaviors": {},
-					"materialSurfaceType": "smooth",
-					"showing": false,
-					"locked": false,
-					"world": {
-						"x": 495,
-						"y": 281,
-						"width": 920,
-						"height": 90,
-						"originX": 0,
-						"originY": 0,
-						"color": [
-							1,
-							1,
-							1,
-							1
-						],
-						"z": 0,
-						"angle": 0
-					}
-				},
-				{
-					"type": "settingsPickSaveFolderButton",
-					"properties": {
-						"type": "button",
-						"text": "ДОСТУП К ДОКУМЕНТАМ",
-						"tooltip": "Только в Preview: выберите папку «Документы» один раз",
-						"initially-visible": false,
-						"enabled": true,
-						"auto-font-size": true,
-						"checked": false,
-						"id": "",
-						"class": ""
-					},
-					"uid": 76,
-					"sid": 502999651123138,
-					"tags": "",
-					"instanceVariables": {},
-					"behaviors": {},
-					"showing": false,
-					"locked": false,
-					"world": {
-						"x": 646,
-						"y": 596,
-						"width": 620,
-						"height": 63,
-						"originX": 0,
-						"originY": 0,
-						"color": [
-							1,
-							1,
-							1,
-							1
-						]
-					}
-				},
-				{
-					"type": "settingsBackButton",
-					"properties": {
-						"type": "button",
-						"text": "НАЗАД",
-						"tooltip": "",
-						"initially-visible": false,
-						"enabled": true,
-						"auto-font-size": true,
-						"checked": false,
-						"id": "",
-						"class": ""
-					},
-					"uid": 77,
-					"sid": 691519290542512,
-					"tags": "",
-					"instanceVariables": {},
-					"behaviors": {},
-					"showing": false,
-					"locked": false,
-					"world": {
-						"x": 786,
-						"y": 718,
-						"width": 352,
-						"height": 62,
-						"originX": 0,
-						"originY": 0,
-						"color": [
-							1,
-							1,
-							1,
-							1
-						]
 					}
 				}
 			],

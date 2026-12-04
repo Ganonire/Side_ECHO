@@ -170,7 +170,8 @@
 			"radioPanel",
 			"radioFreqText",
 			"radioStandbyText",
-			"radioTuneKnob"
+			"radioTuneKnob",
+			"MenuBG"
 		],
 		"subfolders": []
 	},
@@ -184,14 +185,16 @@
 	"layouts": {
 		"items": [
 			"StartMenu",
-			"Layout 1"
+			"Layout 1",
+			"SettingsMenu"
 		],
 		"subfolders": []
 	},
 	"eventSheets": {
 		"items": [
 			"Event sheet 1",
-			"MenuEvents"
+			"MenuEvents",
+			"Event sheet 2"
 		],
 		"subfolders": []
 	},

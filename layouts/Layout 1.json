@@ -2961,8 +2961,8 @@
 					"world": {
 						"x": 962,
 						"y": -558,
-						"width": 1920,
-						"height": 1080,
+						"width": 1680,
+						"height": 1680,
 						"originX": 0.5,
 						"originY": 0.5,
 						"color": [
