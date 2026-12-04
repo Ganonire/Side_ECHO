@@ -171,7 +171,8 @@
 			"radioFreqText",
 			"radioStandbyText",
 			"radioTuneKnob",
-			"MenuBG"
+			"MenuBG",
+			"Sprite"
 		],
 		"subfolders": []
 	},
@@ -186,7 +187,8 @@
 		"items": [
 			"StartMenu",
 			"Layout 1",
-			"SettingsMenu"
+			"SettingsMenu",
+			"EndScreen"
 		],
 		"subfolders": []
 	},

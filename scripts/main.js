@@ -20,8 +20,24 @@ runOnStartup((runtime) => {
   const GAME_LAYOUT = "Layout 1";
   const MENU_LAYOUT = "StartMenu";
   const SETTINGS_LAYOUT = "SettingsMenu";
+  const END_LAYOUT = "EndScreen";
+
+  const END_TEXT = Object.freeze({
+    title: "ИТОГИ СМЕНЫ",
+    arrived: "Курьеров дошло",
+    lost: "Курьеров потеряно",
+    zonesLost: "Зон потеряно",
+    echoTalks: "Разговоров с Эхо",
+    energySpent: "Энергии потрачено",
+  });
+  const END_FIELD_DEFS = Object.freeze([
+    ["endArrivedText", END_TEXT.arrived, "CouriersArrived"],
+    ["endLostText", END_TEXT.lost, "CouriersLost"],
+    ["endZonesText", END_TEXT.zonesLost, "ZonesLost"],
+    ["endEchoText", END_TEXT.echoTalks, "EchoTalks"],
+    ["endEnergyText", END_TEXT.energySpent, "EnergySpent"],
+  ]);
   const SETTINGS_TYPES = [
-    "endPanel",
     "settingsTitleText",
     "settingsInfoText",
     "settingsBackButton",
@@ -85,6 +101,10 @@ runOnStartup((runtime) => {
   let projectRootHandle = null;
   let saveFolderProblem = "";
   let newGameSaveWarning = "";
+  // Фон StartMenu: 0 — обычный старт игры, 1 — вход в меню из игры.
+  let menuBackgroundMode = 0;
+  // Статистика, которую игра передаёт на отдельный layout конца смены.
+  let endScreenStats = null;
 
   // --------------------------------------------------------------------------
   // Общие элементы настроек и загрузка конфигурации
@@ -671,6 +691,13 @@ runOnStartup((runtime) => {
     const folderButton = get("settingsPickSaveFolderButton");
     const infoText = get("settingsInfoText");
     const titleText = get("menuTitleText");
+    const menuBackground = get("menuBackground");
+
+    // Кадры menuBackground: 0 — старт игры, 1 — возврат/вход из игры.
+    if (menuBackground && "animationFrame" in menuBackground) {
+      menuBackground.animationSpeed = 0;
+      menuBackground.animationFrame = menuBackgroundMode;
+    }
 
     let checkpoint = null;
     let opening = false;
@@ -724,6 +751,8 @@ runOnStartup((runtime) => {
           newGameSaveWarning = "НЕ УДАЛОСЬ ОЧИСТИТЬ СОХРАНЕНИЕ";
         }
         loadForNextGame = null;
+        menuBackgroundMode = 0;
+        endScreenStats = null;
         runtime.goToLayout(GAME_LAYOUT);
       })().catch((e) => {
         console.error("SIDE ECHO: ошибка запуска новой игры", e);
@@ -742,6 +771,8 @@ runOnStartup((runtime) => {
         .then((saved) => {
           if (!saved) throw new Error("Файл сохранения не найден");
           loadForNextGame = saved;
+          menuBackgroundMode = 0;
+          endScreenStats = null;
           runtime.goToLayout(GAME_LAYOUT);
         })
         .catch(async (e) => {
@@ -786,6 +817,25 @@ runOnStartup((runtime) => {
     });
   }
 
+  async function initEndScreen() {
+    const get = (name) => runtime.objects[name]?.getFirstInstance() ?? null;
+    const titleText = get("endTitleText");
+    const stats = endScreenStats || INITIAL_VARIABLES;
+
+    if (titleText) titleText.text = END_TEXT.title;
+    for (const [objectName, label, varName] of END_FIELD_DEFS) {
+      const obj = get(objectName);
+      if (obj) obj.text = `${label}: ${stats[varName] ?? 0}`;
+    }
+
+    const endMenuButton = get("endMenuButton");
+    endMenuButton?.addEventListener("click", async () => {
+      await storageOperation(deleteCheckpoint);
+      endScreenStats = null;
+      runtime.goToLayout(MENU_LAYOUT);
+    });
+  }
+
   // --------------------------------------------------------------------------
   // Жизненный цикл layout'ов и инициализация игровой сцены
   // --------------------------------------------------------------------------
@@ -798,6 +848,7 @@ runOnStartup((runtime) => {
     if (
       layout.name !== MENU_LAYOUT &&
       layout.name !== SETTINGS_LAYOUT &&
+      layout.name !== END_LAYOUT &&
       layout.name !== GAME_LAYOUT
     ) {
       return;
@@ -808,6 +859,10 @@ runOnStartup((runtime) => {
     }
     if (layout.name === SETTINGS_LAYOUT) {
       await initSettingsMenu();
+      return;
+    }
+    if (layout.name === END_LAYOUT) {
+      await initEndScreen();
       return;
     }
     const restoredSave = loadForNextGame;
@@ -1604,22 +1659,13 @@ runOnStartup((runtime) => {
     // ------------------------------------------------------------------------
     // Экран итогов и памятка оператора
     // ------------------------------------------------------------------------
-    const endText = {
-      title: "ИТОГИ СМЕНЫ",
-      arrived: "Курьеров дошло",
-      lost: "Курьеров потеряно",
-      zonesLost: "Зон потеряно",
-      echoTalks: "Разговоров с Эхо",
-      energySpent: "Энергии потрачено",
-    };
+    const endText = END_TEXT;
 
-    const endFields = [
-      ["endArrivedText", endText.arrived, "CouriersArrived"],
-      ["endLostText", endText.lost, "CouriersLost"],
-      ["endZonesText", endText.zonesLost, "ZonesLost"],
-      ["endEchoText", endText.echoTalks, "EchoTalks"],
-      ["endEnergyText", endText.energySpent, "EnergySpent"],
-    ].map(([name, label, varName]) => ({ obj: getOne(name), label, varName }));
+    const endFields = END_FIELD_DEFS.map(([name, label, varName]) => ({
+      obj: getOne(name),
+      label,
+      varName,
+    }));
     const endTitleText = getOne("endTitleText");
 
     const hintParts = ["hintPanel", "hintText", "hintCloseButton"].flatMap(
@@ -2023,13 +2069,17 @@ runOnStartup((runtime) => {
     };
 
     function openEndScreen() {
-      if (!openOverlay("end", endParts)) return;
-      if (endTitleText) endTitleText.text = endText.title;
-      endFields.forEach((f) => {
-        if (f.obj) f.obj.text = `${f.label}: ${varManager.instVars[f.varName]}`;
-      });
+      if (runtime.layout.name !== GAME_LAYOUT) return;
+      endScreenStats = {
+        CouriersArrived: varManager.instVars.CouriersArrived,
+        CouriersLost: varManager.instVars.CouriersLost,
+        ZonesLost: varManager.instVars.ZonesLost,
+        EchoTalks: varManager.instVars.EchoTalks,
+        EnergySpent: varManager.instVars.EnergySpent,
+      };
+      runtime.goToLayout(END_LAYOUT);
     }
-    const closeEndScreen = () => closeOverlay("end", endParts);
+    const closeEndScreen = noop;
 
     setVisible(hintParts, false);
     setVisible(endParts, false);
@@ -2145,8 +2195,10 @@ runOnStartup((runtime) => {
             saved = await saveCheckpoint("settings");
           } catch (e) {}
         }
-        if (saved) goToStartMenu();
-        else {
+        if (saved) {
+          menuBackgroundMode = 1;
+          goToStartMenu();
+        } else {
           leavingToMenu = false;
           settingsButton.isEnabled = true;
         }

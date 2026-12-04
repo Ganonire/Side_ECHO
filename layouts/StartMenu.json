@@ -7,7 +7,7 @@
 			"subLayers": [],
 			"instances": [
 				{
-					"type": "endPanel",
+					"type": "Sprite",
 					"properties": {
 						"initially-visible": true,
 						"initial-animation": "Animation 1",
@@ -15,8 +15,8 @@
 						"enable-collisions": true,
 						"live-preview": false
 					},
-					"uid": 67,
-					"sid": 926829881758927,
+					"uid": 23,
+					"sid": 738025447643570,
 					"tags": "",
 					"instanceVariables": {},
 					"behaviors": {},
@@ -24,10 +24,10 @@
 					"showing": true,
 					"locked": false,
 					"world": {
-						"x": 962,
-						"y": 577,
-						"width": 1894,
-						"height": 860,
+						"x": 904,
+						"y": 560,
+						"width": 2034.2857142857142,
+						"height": 964.7142857142857,
 						"originX": 0.5,
 						"originY": 0.5,
 						"color": [
@@ -51,9 +51,9 @@
 						"bold": false,
 						"italic": false,
 						"color": [
-							0.82,
-							0.91,
-							0.87,
+							0.7764705882352941,
+							0.11764705882352941,
+							0.047058823529411764,
 							1
 						],
 						"horizontal-alignment": "center",
@@ -74,8 +74,8 @@
 					"showing": true,
 					"locked": false,
 					"world": {
-						"x": 360,
-						"y": 157,
+						"x": 387,
+						"y": 147,
 						"width": 1200,
 						"height": 141,
 						"originX": 0,
@@ -341,40 +341,6 @@
 						"height": 272,
 						"originX": 0,
 						"originY": 0,
-						"color": [
-							1,
-							1,
-							1,
-							1
-						],
-						"z": 0,
-						"angle": 0
-					}
-				},
-				{
-					"type": "endPanel",
-					"properties": {
-						"initially-visible": false,
-						"initial-animation": "Animation 1",
-						"initial-frame": 0,
-						"enable-collisions": true,
-						"live-preview": false
-					},
-					"uid": 73,
-					"sid": 776181061870944,
-					"tags": "",
-					"instanceVariables": {},
-					"behaviors": {},
-					"materialSurfaceType": "smooth",
-					"showing": false,
-					"locked": false,
-					"world": {
-						"x": 962,
-						"y": 649,
-						"width": 1671.25,
-						"height": 1664.4444444444443,
-						"originX": 0.5,
-						"originY": 0.5,
 						"color": [
 							1,
 							1,
