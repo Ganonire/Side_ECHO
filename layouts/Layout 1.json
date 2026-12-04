@@ -187,9 +187,9 @@
 					"locked": false,
 					"world": {
 						"x": 139,
-						"y": 239,
+						"y": 336,
 						"width": 766,
-						"height": 722,
+						"height": 625,
 						"originX": 0,
 						"originY": 0,
 						"color": [
@@ -1510,7 +1510,7 @@
 					"instanceVariables": {},
 					"behaviors": {},
 					"materialSurfaceType": "smooth",
-					"showing": true,
+					"showing": false,
 					"locked": false,
 					"world": {
 						"x": 1015,
@@ -2633,6 +2633,118 @@
 						"z": 0,
 						"angle": 0
 					}
+				},
+				{
+					"type": "radioPanel",
+					"properties": {
+						"initially-visible": true,
+						"initial-animation": "Animation 1",
+						"initial-frame": 0,
+						"enable-collisions": true,
+						"live-preview": false
+					},
+					"uid": 13,
+					"sid": 961692923380083,
+					"tags": "",
+					"instanceVariables": {},
+					"behaviors": {},
+					"materialSurfaceType": "smooth",
+					"showing": true,
+					"locked": false,
+					"world": {
+						"x": 517,
+						"y": 271.5,
+						"width": 773,
+						"height": 71,
+						"originX": 0.5,
+						"originY": 0.5,
+						"color": [
+							1,
+							1,
+							1,
+							1
+						],
+						"z": 0,
+						"angle": 0
+					}
+				},
+				{
+					"type": "radioFreqText",
+					"properties": {
+						"text": "Text",
+						"enable-bbcode": true,
+						"character-width": 16,
+						"character-height": 16,
+						"character-set": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.,;:?!-_~#\"'&()[]|`\\/@°+=*$£€<>",
+						"spacing-data": "",
+						"scale": 3.5,
+						"character-spacing": 0,
+						"line-height": 0,
+						"horizontal-alignment": "left",
+						"vertical-alignment": "top",
+						"wrapping": "word",
+						"initially-visible": true,
+						"origin": "top-left",
+						"read-aloud": false
+					},
+					"uid": 14,
+					"sid": 606066824977456,
+					"tags": "",
+					"instanceVariables": {},
+					"behaviors": {},
+					"materialSurfaceType": "smooth",
+					"showing": true,
+					"locked": false,
+					"world": {
+						"x": 159,
+						"y": 241,
+						"width": 534,
+						"height": 62,
+						"originX": 0,
+						"originY": 0,
+						"color": [
+							0,
+							0,
+							0,
+							1
+						],
+						"z": 0,
+						"angle": 0
+					}
+				},
+				{
+					"type": "radioTuneKnob",
+					"properties": {
+						"initially-visible": true,
+						"initial-animation": "Animation 1",
+						"initial-frame": 0,
+						"enable-collisions": true,
+						"live-preview": false
+					},
+					"uid": 16,
+					"sid": 981204846924261,
+					"tags": "",
+					"instanceVariables": {},
+					"behaviors": {},
+					"materialSurfaceType": "smooth",
+					"showing": true,
+					"locked": false,
+					"world": {
+						"x": 981,
+						"y": 281,
+						"width": 131,
+						"height": 105,
+						"originX": 0.5,
+						"originY": 0.5,
+						"color": [
+							1,
+							1,
+							1,
+							1
+						],
+						"z": 0,
+						"angle": 0
+					}
 				}
 			],
 			"sid": 329769970659765,
@@ -2813,8 +2925,8 @@
 					"showing": true,
 					"locked": false,
 					"world": {
-						"x": 1927,
-						"y": 484,
+						"x": 1990,
+						"y": 1880,
 						"width": 4051.9999999999995,
 						"height": 1537,
 						"originX": 0.5,
@@ -2847,8 +2959,8 @@
 					"showing": false,
 					"locked": false,
 					"world": {
-						"x": 985,
-						"y": 542,
+						"x": 962,
+						"y": -558,
 						"width": 1920,
 						"height": 1080,
 						"originX": 0.5,
@@ -3311,6 +3423,50 @@
 							1,
 							1,
 							1,
+							1
+						],
+						"z": 0,
+						"angle": 0
+					}
+				},
+				{
+					"type": "radioStandbyText",
+					"properties": {
+						"text": "Nobody was here",
+						"enable-bbcode": true,
+						"character-width": 16,
+						"character-height": 16,
+						"character-set": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.,;:?!-_~#\"'&()[]|`\\/@°+=*$£€<>",
+						"spacing-data": "",
+						"scale": 2.85,
+						"character-spacing": 0,
+						"line-height": 0,
+						"horizontal-alignment": "center",
+						"vertical-alignment": "top",
+						"wrapping": "word",
+						"initially-visible": true,
+						"origin": "top-left",
+						"read-aloud": false
+					},
+					"uid": 15,
+					"sid": 187217160314276,
+					"tags": "",
+					"instanceVariables": {},
+					"behaviors": {},
+					"materialSurfaceType": "smooth",
+					"showing": true,
+					"locked": false,
+					"world": {
+						"x": 132,
+						"y": 241,
+						"width": 763,
+						"height": 47,
+						"originX": 0,
+						"originY": 0,
+						"color": [
+							0.37254901960784315,
+							0.12941176470588237,
+							0.027450980392156862,
 							1
 						],
 						"z": 0,

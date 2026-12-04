@@ -745,6 +745,11 @@ runOnStartup((runtime) => {
     const shopButton = getOne("shopButton");
     const catFace = getOne("catFace");
 
+    // Радиоприёмник: жёлтый экран, частота, standby-надпись, декоративная ручка
+    const radioFreqText = getOne("radioFreqText");
+    const radioStandbyText = getOne("radioStandbyText");
+    const radioTuneKnob = getOne("radioTuneKnob");
+
     let overlay = null;
 
     // НОВЫЕ КОНСТАНТЫ БАЛАНСА
@@ -759,6 +764,8 @@ runOnStartup((runtime) => {
     const energyCosts = [1, 1, 1];
 
     let isGameOver = false;
+    let decisionPending = false;
+    let nextCallTimer = null;
     let isShopDisabled = restoredSave?.isShopDisabled === true;
     let isTutorialPhase = !restoredSave && !isShopDisabled;
 
@@ -813,6 +820,39 @@ runOnStartup((runtime) => {
 
     let currentPerson = restoredSave?.currentPerson || shiftPersons[0] || null;
     let currentSpeaker = currentPerson && currentPerson.isEcho && currentPerson.echo_value ? currentPerson.echo_value : currentPerson;
+
+    function setRadioFrequency() {
+      const frequency = currentSpeaker?.frequency;
+      const hasSignal = Number.isFinite(frequency);
+
+      if (radioStandbyText) {
+        radioStandbyText.isVisible = false;
+      }
+
+      if (radioFreqText) {
+        radioFreqText.isVisible = true;
+        radioFreqText.text = hasSignal
+          ? `${frequency.toFixed(1)} MHZ`
+          : "--- MHZ";
+      }
+
+      // radioTuneKnob намеренно не трогаем: ручка статичная декоративная заглушка.
+    }
+
+    function setRadioEmpty() {
+      if (radioFreqText) {
+        radioFreqText.isVisible = false;
+      }
+
+      if (radioStandbyText) {
+        radioStandbyText.text = "Nobody was here";
+        radioStandbyText.opacity = 1;
+        radioStandbyText.isVisible = true;
+        if (typeof radioStandbyText.moveToTop === "function") {
+          radioStandbyText.moveToTop();
+        }
+      }
+    }
 
     const DEVICE_NAMES = ["Анализатор шума", "Анализатор голоса", "Радар погоды"];
     const callText = () => currentSpeaker && currentSpeaker.frequency ? `Частота: ${currentSpeaker.frequency} МГц` : `Звонок Nº ${callNumber}`;
@@ -1022,7 +1062,7 @@ runOnStartup((runtime) => {
 
       if (radioMode) {
         const visibleHistory = chatHistory.slice(-6);
-        dialogText.text = visibleHistory.length > 0 ? visibleHistory.join("\n\n") : callText();
+        dialogText.text = visibleHistory.length > 0 ? visibleHistory.join("\n\n") : "";
       } else {
         const visibleDeviceHistory = deviceChatHistory.slice(-4);
         dialogText.text = visibleDeviceHistory.length > 0 ? visibleDeviceHistory.join("\n\n") : "Выберите прибор для анализа.";
@@ -1153,8 +1193,10 @@ runOnStartup((runtime) => {
         if (currentPerson.isEcho) varManager.instVars.EchoTalks += 1;
       }
 
+      decisionPending = false;
+      setRadioFrequency();
+
       chatHistory.length = 0;
-      chatHistory.push(`[color=#aaaaaa][i]${callText()}[/i][/color]`);
       if (currentSpeaker) {
         chatHistory.push(`[color=#84e6a6][b]${currentSpeaker.name}:[/b][/color]\n${generatePhrase("greetings")}`);
       }
@@ -1556,7 +1598,7 @@ runOnStartup((runtime) => {
     if (hintCloseButton)
       hintCloseButton.addEventListener("click", () => { playClick(); closeHint(); });
 
-    const radioClickAllowed = () => runtime.globalVars.isTransitioning !== 1 && runtime.globalVars.shopOpen !== 1 && !overlay;
+    const radioClickAllowed = () => !decisionPending && runtime.globalVars.isTransitioning !== 1 && runtime.globalVars.shopOpen !== 1 && !overlay;
 
     if (askButton)
       askButton.addEventListener("click", () => {
@@ -1566,6 +1608,22 @@ runOnStartup((runtime) => {
         hoveredQuestion = -1;
         renderDialog();
       });
+
+    function handleDecision() {
+      if (decisionPending) return;
+      decisionPending = true;
+
+      setRadioEmpty();
+
+      try {
+        runtime.callFunction("PlayStaticNoise");
+      } catch (e) {}
+
+      nextCallTimer = setTimeout(() => {
+        nextCallTimer = null;
+        startNextCall();
+      }, 2000);
+    }
 
     // ПРИМЕНЕНИЕ ШТРАФА ЭХО ПРИ ПРИНЯТИИ РЕШЕНИЯ
     if (transferButton)
@@ -1583,7 +1641,7 @@ runOnStartup((runtime) => {
             varManager.instVars.CouriersArrived += 1;
         }
         try { globalThis.sideEcho?.onDecision?.("transfer", callNumber); } catch (e) {}
-        startNextCall();
+        handleDecision();
       });
 
     if (declineButton)
@@ -1600,7 +1658,7 @@ runOnStartup((runtime) => {
             updateEnergyUI();
         }
         try { globalThis.sideEcho?.onDecision?.("decline", callNumber); } catch (e) {}
-        startNextCall();
+        handleDecision();
       });
 
     let leavingToMenu = false;
@@ -1693,19 +1751,6 @@ runOnStartup((runtime) => {
     function requestCloseShop() {
       if (runtime.globalVars.shopOpen === 0) return;
       if (runtime.globalVars.isTransitioning === 1) return;
-
-      const remainingCredits = varManager.instVars.Credits;
-
-      if (remainingCredits > 0) {
-        const answer = window.confirm(
-          "У тебя остались неиспользованные талоны!\n\n" +
-          "После начала смены вернуться в магазин будет нельзя.\n\n" +
-          "Ты уверен, что хочешь начать смену?"
-        );
-
-        if (!answer) return;
-      }
-
       closeShop();
     }
 
@@ -2035,10 +2080,10 @@ runOnStartup((runtime) => {
     onRuntime("tick", syncMailScroller);
 
     if (!restoredSave && chatHistory.length === 0) {
-      chatHistory.push(`[color=#aaaaaa][i]${callText()}[/i][/color]`);
       if (currentSpeaker) chatHistory.push(`[color=#84e6a6][b]${currentSpeaker.name}:[/b][/color]\n${generatePhrase("greetings")}`);
     }
 
+    setRadioFrequency();
     updateEnergyUI(); updateCreditsUI(); refreshShopTexts(); renderDialog(); updateCatUI();
     updateInventoryUI();
 
@@ -2059,7 +2104,7 @@ runOnStartup((runtime) => {
       unmountHintScroller();
       unmountMailScroller();
       for (const [name, cb] of runtimeListeners) runtime.removeEventListener(name, cb);
-      clearTimeout(creditsFlashTimer); clearTimeout(messageTimer);
+      clearTimeout(creditsFlashTimer); clearTimeout(messageTimer); clearTimeout(nextCallTimer);
       if (globalThis.sideEcho?.onNewCall) delete globalThis.sideEcho;
     };
   });
