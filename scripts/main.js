@@ -1,5 +1,5 @@
 // ================================================================
-// SIDE ECHO — main.js (10 ЗВОНКОВ + ТОЧКА СОХРАНЕНИЯ + НОВЫЕ ЦЕНЫ)
+// SIDE ECHO — main.js (ФИНАЛЬНЫЙ БАЛАНС + РАСХОДНИКИ + СПИСОК ОЖИДАНИЯ)
 // ================================================================
 
 runOnStartup((runtime) => {
@@ -683,9 +683,8 @@ runOnStartup((runtime) => {
     const config = await loadGameConfig();
     const varManager = runtime.objects.varManager.getFirstInstance();
 
-    // ИЗМЕНЕНИЕ: Энергия теперь 35, талоны 15
     if (!restoredSave) {
-      varManager.instVars.Energy = config.settings?.maxEnergy || 35; 
+      varManager.instVars.Energy = 35; 
       varManager.instVars.Credits = 15; 
       varManager.instVars.CatFood = 0;
       varManager.instVars.CouriersArrived = 0;
@@ -714,6 +713,12 @@ runOnStartup((runtime) => {
       getOne("energyButton3"),
     ].filter(Boolean);
     const coffeeButton = getOne("coffeeButton");
+    
+    // Кнопки использования расходников на HUD (создай в Construct 3)
+    const useCanButton = getOne("useCanButton");
+    const useCandleButton = getOne("useCandleButton");
+    const useCatFoodButton = getOne("useCatFoodButton");
+
     const dialogText = getOne("dialogText");
     const dialogTabRadio = getOne("dialogTabRadio");
     const dialogTabDevices = getOne("dialogTabDevices");
@@ -742,13 +747,15 @@ runOnStartup((runtime) => {
 
     let overlay = null;
 
-    // ИЗМЕНЕНИЕ: Максимум энергии 35
+    // НОВЫЕ КОНСТАНТЫ БАЛАНСА
     const MAX_ENERGY = 35;
     const CURRENCY_LABEL = "ТАЛОНЫ";
-    const COFFEE_PRICE = 7;      // ИЗМЕНЕНИЕ: Кофе стоит 7
-    const COFFEE_RESTORE = 8;    // ИЗМЕНЕНИЕ: Кофе восстанавливает 8
-    const CATFOOD_PRICE = 3;     // ИЗМЕНЕНИЕ: Корм стоит 3
-    const CATFOOD_MAX = 3;       // ИЗМЕНЕНИЕ: Максимум 3 корма (по доступности)
+    
+    const COFFEE_PRICE = 7;  const COFFEE_RESTORE = 15; const COFFEE_MAX = 1;
+    const CAN_PRICE = 4;     const CAN_MAX = 2;
+    const CATFOOD_PRICE = 1; const CATFOOD_MAX = 3;
+    const CANDLE_PRICE = 3;  const CANDLE_MAX = 2;
+    
     const energyCosts = [1, 1, 1];
 
     let isGameOver = false;
@@ -779,7 +786,16 @@ runOnStartup((runtime) => {
       shiftPersons = generateShiftPersons(materials, 10, echoChance);
     }
 
-    // --- СПИСОК ОЖИДАНИЯ: случайный порядок показа и зачёркнутые курьеры ---
+    // Загружаем инвентарь и активные эффекты
+    let coffeeInStock = restoredSave?.inventory?.coffeeInStock ?? false;
+    let cansInStock = restoredSave?.inventory?.cansInStock ?? 0;
+    let candlesInStock = restoredSave?.inventory?.candlesInStock ?? 0;
+    
+    let canTicks = restoredSave?.activeEffects?.canTicks ?? 0;
+    let candleTicks = restoredSave?.activeEffects?.candleTicks ?? 0;
+    let freeQuestionAvailable = restoredSave?.activeEffects?.freeQuestionAvailable ?? false;
+
+    // --- СПИСОК ОЖИДАНИЯ ---
     function shuffledIndices(n) {
       const a = Array.from({ length: n }, (_, i) => i);
       for (let i = a.length - 1; i > 0; i--) {
@@ -790,7 +806,6 @@ runOnStartup((runtime) => {
     }
     const isPermutation = (a, n) =>
       Array.isArray(a) && a.length === n && new Set(a).size === n && a.every((v) => Number.isInteger(v) && v >= 0 && v < n);
-    // порядок перемешивается один раз за смену и сохраняется, чтобы не прыгал при каждой перерисовке
     const waitOrder = isPermutation(restoredSave?.waitOrder, shiftPersons.length)
       ? restoredSave.waitOrder.slice()
       : shuffledIndices(shiftPersons.length);
@@ -844,6 +859,13 @@ runOnStartup((runtime) => {
           creditsTexts.forEach((t) => { t.colorRgb = creditsBaseColor.get(t); });
         }, 400);
       }
+    }
+
+    function updateInventoryUI() {
+      if (coffeeButton) coffeeButton.isVisible = coffeeInStock;
+      if (useCanButton) useCanButton.isVisible = (cansInStock > 0);
+      if (useCandleButton) useCandleButton.isVisible = (candlesInStock > 0);
+      if (useCatFoodButton) useCatFoodButton.isVisible = (varManager.instVars.CatFood > 0);
     }
 
     function updateCatUI() {
@@ -958,7 +980,6 @@ runOnStartup((runtime) => {
       mailRows.length = 0;
     }
 
-    // показывает/прячет панель и ставит её ровно на область dialogText
     function syncMailScroller() {
       const wanted = dialogTab === "mail" && !!dialogText && !overlay && !isGameOver &&
         runtime.globalVars.shopOpen !== 1 && runtime.globalVars.isTransitioning !== 1 &&
@@ -1039,9 +1060,17 @@ runOnStartup((runtime) => {
 
     function askQuestion(i) {
       if (i < 0 || questionsAsked[i] || varManager.instVars.Energy <= 0) return;
-      varManager.instVars.Energy -= 1;
-      varManager.instVars.EnergySpent += 1;
-      updateEnergyUI();
+      
+      // Логика бесплатного вопроса (Корм)
+      if (freeQuestionAvailable) {
+        freeQuestionAvailable = false;
+        showSaveNotice("Бесплатный вопрос использован!");
+      } else {
+        varManager.instVars.Energy -= 1;
+        varManager.instVars.EnergySpent += 1;
+        updateEnergyUI();
+      }
+      
       questionsAsked[i] = true;
       
       const categories = ["code_phrase", "cargo", "weather", "biome"];
@@ -1081,6 +1110,32 @@ runOnStartup((runtime) => {
       checklistHistory[String(callNumber)] = listMarks.slice();
       callNumber += 1;
       resetQuestions();
+      
+      // ПРИМЕНЕНИЕ ЭФФЕКТОВ НАЧАЛА СИГНАЛА
+      if (candleTicks > 0) {
+        candleTicks--;
+        varManager.instVars.Energy = Math.min(MAX_ENERGY, varManager.instVars.Energy + 1);
+      } else {
+        // Штраф темноты
+        varManager.instVars.Energy = Math.max(0, varManager.instVars.Energy - 1);
+        varManager.instVars.EnergySpent += 1;
+      }
+      
+      if (canTicks > 0) {
+        canTicks--;
+        varManager.instVars.Energy = Math.min(MAX_ENERGY, varManager.instVars.Energy + 1);
+      }
+      
+      updateEnergyUI();
+      
+      if (varManager.instVars.Energy <= 0) {
+        isGameOver = true;
+        setTimeout(() => {
+          if (dialogText) dialogText.text = "ЭНЕРГИЯ ИСЧЕРПАНА. СВЯЗЬ ПРЕРВАНА...";
+          openEndScreen();
+        }, 600);
+        return;
+      }
       
       for (let i = 0; i < listMarks.length; i++) listMarks[i] = 0;
       for (let i = 0; i < devicesUsed.length; i++) devicesUsed[i] = false;
@@ -1147,17 +1202,24 @@ runOnStartup((runtime) => {
     const shopCloseButton = getOne("shopCloseButton");
     const shopCoffeeBuyButton = getOne("shopCoffeeBuyButton");
     const shopCatFoodBuyButton = getOne("shopCatFoodBuyButton");
+    
+    // Кнопки покупки в магазине (создай в Construct 3)
+    const shopCanBuyButton = getOne("shopCanBuyButton");
+    const shopCandleBuyButton = getOne("shopCandleBuyButton");
+    
     const shopCoffeeText = getOne("shopCoffeeText");
     const shopCatFoodText = getOne("shopCatFoodText");
+    const shopCanText = getOne("shopCanText");
+    const shopCandleText = getOne("shopCandleText");
     const shopMessageText = getOne("shopMessageText");
     
     const SHOP_PART_NAMES = [
       "shopPanel", "shopTitleText", "shopCreditsText", "shopMessageText",
       "shopCoffeeText", "shopCatFoodText", "shopCloseButton", "shopCoffeeBuyButton", "shopCatFoodBuyButton",
+      "shopCanText", "shopCandleText", "shopCanBuyButton", "shopCandleBuyButton"
     ];
     const shopParts = SHOP_PART_NAMES.flatMap(getAll);
 
-    let coffeeInStock = (typeof restoredSave?.inventory?.coffeeInStock === "boolean" ? restoredSave.inventory.coffeeInStock : restoredSave?.coffeeInStock) === true;
     let messageTimer = null;
 
     function showShopMessage(text) {
@@ -1166,10 +1228,12 @@ runOnStartup((runtime) => {
       clearTimeout(messageTimer);
       messageTimer = setTimeout(() => { shopMessageText.text = ""; }, 1800);
     }
+    
     function refreshShopTexts() {
-      // ИЗМЕНЕНИЕ: Восстановление берется из переменной COFFEE_RESTORE
-      if (shopCoffeeText) shopCoffeeText.text = `Кофе (цена: ${COFFEE_PRICE})${coffeeInStock ? " — куплен" : ""}\nВосстанавливает ${COFFEE_RESTORE} энергии`;
-      if (shopCatFoodText) shopCatFoodText.text = `Кошачий корм (цена: ${CATFOOD_PRICE})\nЗапас: ${varManager.instVars.CatFood}/${CATFOOD_MAX}`;
+      if (shopCoffeeText) shopCoffeeText.text = `Кофе (цена: ${COFFEE_PRICE}) ${coffeeInStock ? "— куплен" : ""}\n+${COFFEE_RESTORE} энергии`;
+      if (shopCatFoodText) shopCatFoodText.text = `Корм (цена: ${CATFOOD_PRICE})\nЗапас: ${varManager.instVars.CatFood}/${CATFOOD_MAX}`;
+      if (shopCanText) shopCanText.text = `Консервы (цена: ${CAN_PRICE})\nЗапас: ${cansInStock}/${CAN_MAX}`;
+      if (shopCandleText) shopCandleText.text = `Свечи (цена: ${CANDLE_PRICE})\nЗапас: ${candlesInStock}/${CANDLE_MAX}`;
     }
 
     const endText = {
@@ -1197,7 +1261,7 @@ runOnStartup((runtime) => {
 Перед началом смены ознакомьтесь с порядком работы!
 
 1. Подготовьтесь к смене
-- В начале игры вам доступен магазин. Вы можете приобрести необходимые товары: кофе и корм для кошки.
+- В начале игры вам доступен магазин. Вы можете приобрести необходимые товары: кофе, консервы, корм для кошки и свечи.
 - Магазин будет доступен только в начале игры. После его закрытия сделать новые покупки не получится: поставки на «Маяк» осуществляются только один раз за смену.
 - Распределите имеющиеся ресурсы разумно — пополнить запасы позже не удастся.
 
@@ -1224,7 +1288,7 @@ runOnStartup((runtime) => {
 - Или откажите в доступе, если подозреваете подделку.
 
 7. Следите за состоянием Рауля
-- Кофе восстанавливает энергию. Её истощение приводит к снижению рассудка.
+- Кофе восстанавливает энергию. Её истощение приводит к снижению рассудка. Остерегайтесь темноты!
 
 Главное правило — не доверяйте одному признаку.
 Сопоставляйте ответы, документы и звуковые улики. Даже привычные вещи вокруг могут оказаться не такими надёжными, как кажется.
@@ -1372,7 +1436,7 @@ runOnStartup((runtime) => {
     const listCrossCellsEarly = getAll("listCrossCell");
 
     const uiToHideInShop = [
-      ...energyButtons, changeFrameButton, coffeeButton, shopButton,
+      ...energyButtons, changeFrameButton, coffeeButton, useCanButton, useCandleButton, useCatFoodButton, shopButton,
       hintButton, settingsButton, endTempButton, dialogTabRadio,
       dialogTabDevices, dialogTabListOfExOnes, ...radioButtons, dialogText,
       energyText, energyBar, energyBarBG, ...energySegments,
@@ -1408,7 +1472,7 @@ runOnStartup((runtime) => {
       uiToHideInShop.forEach((b) => {
         b.isVisible = savedDomVisibility.has(b) ? savedDomVisibility.get(b) : true;
       });
-      if (coffeeButton) coffeeButton.isVisible = coffeeInStock;
+      updateInventoryUI();
       
       updateCatUI(); 
       
@@ -1420,8 +1484,8 @@ runOnStartup((runtime) => {
     }
 
     const gameDomButtons = [
-      ...energyButtons, changeFrameButton, coffeeButton, shopButton,
-      shopCloseButton, shopCoffeeBuyButton, shopCatFoodBuyButton,
+      ...energyButtons, changeFrameButton, coffeeButton, useCanButton, useCandleButton, useCatFoodButton, shopButton,
+      shopCloseButton, shopCoffeeBuyButton, shopCatFoodBuyButton, shopCanBuyButton, shopCandleBuyButton,
       hintButton, settingsButton, endTempButton, dialogTabRadio,
       dialogTabDevices, dialogTabListOfExOnes, ...radioButtons,
     ].filter(Boolean);
@@ -1503,12 +1567,18 @@ runOnStartup((runtime) => {
         renderDialog();
       });
 
+    // ПРИМЕНЕНИЕ ШТРАФА ЭХО ПРИ ПРИНЯТИИ РЕШЕНИЯ
     if (transferButton)
       transferButton.addEventListener("click", () => {
         if (!radioClickAllowed()) return;
         playClick();
         if (currentPerson.isEcho) {
             varManager.instVars.ZonesLost += 1;
+            const askedCount = questionsAsked.filter(Boolean).length;
+            const penalty = 1 + Math.floor(askedCount / 2);
+            varManager.instVars.Energy = Math.max(0, varManager.instVars.Energy - penalty);
+            varManager.instVars.EnergySpent += penalty;
+            updateEnergyUI();
         } else {
             varManager.instVars.CouriersArrived += 1;
         }
@@ -1522,6 +1592,12 @@ runOnStartup((runtime) => {
         playClick();
         if (!currentPerson.isEcho) {
             varManager.instVars.CouriersLost += 1;
+        } else {
+            const askedCount = questionsAsked.filter(Boolean).length;
+            const penalty = 1 + Math.floor(askedCount / 2);
+            varManager.instVars.Energy = Math.max(0, varManager.instVars.Energy - penalty);
+            varManager.instVars.EnergySpent += penalty;
+            updateEnergyUI();
         }
         try { globalThis.sideEcho?.onDecision?.("decline", callNumber); } catch (e) {}
         startNextCall();
@@ -1606,6 +1682,7 @@ runOnStartup((runtime) => {
       if (listPanel?.isVisible) renderListChecks();
       if (varManager.instVars.Energy !== lastDisplayedEnergy) updateEnergyUI();
       if (varManager.instVars.Credits !== lastDisplayedCredits) updateCreditsUI();
+      
       if (varManager.instVars.Energy <= 0 && !isGameOver && !overlay && runtime.globalVars.isTransitioning === 0) {
         isGameOver = true; openEndScreen();
       }
@@ -1629,19 +1706,38 @@ runOnStartup((runtime) => {
         if (!answer) return;
       }
 
-      closeShop();;
+      closeShop();
     }
 
     if (shopCloseButton) {
       shopCloseButton.addEventListener("click", requestCloseShop);
     }
 
-    
+    // ПОКУПКИ В МАГАЗИНЕ
     if (shopCoffeeBuyButton)
       shopCoffeeBuyButton.addEventListener("click", () => {
         if (runtime.globalVars.shopOpen === 0 || coffeeInStock || varManager.instVars.Credits < COFFEE_PRICE) return;
-        varManager.instVars.Credits -= COFFEE_PRICE; coffeeInStock = true;
+        varManager.instVars.Credits -= COFFEE_PRICE; 
+        coffeeInStock = true;
         updateCreditsUI(); showShopMessage("Кофе куплен"); refreshShopTexts();
+        void saveCheckpoint("purchase");
+      });
+
+    if (shopCanBuyButton)
+      shopCanBuyButton.addEventListener("click", () => {
+        if (runtime.globalVars.shopOpen === 0 || cansInStock >= CAN_MAX || varManager.instVars.Credits < CAN_PRICE) return;
+        varManager.instVars.Credits -= CAN_PRICE; 
+        cansInStock += 1;
+        updateCreditsUI(); showShopMessage("Консервы куплены"); refreshShopTexts();
+        void saveCheckpoint("purchase");
+      });
+
+    if (shopCandleBuyButton)
+      shopCandleBuyButton.addEventListener("click", () => {
+        if (runtime.globalVars.shopOpen === 0 || candlesInStock >= CANDLE_MAX || varManager.instVars.Credits < CANDLE_PRICE) return;
+        varManager.instVars.Credits -= CANDLE_PRICE; 
+        candlesInStock += 1;
+        updateCreditsUI(); showShopMessage("Свечи куплены"); refreshShopTexts();
         void saveCheckpoint("purchase");
       });
 
@@ -1667,13 +1763,54 @@ runOnStartup((runtime) => {
       requestCloseShop();
     });
 
+    // ИСПОЛЬЗОВАНИЕ РАСХОДНИКОВ (HUD)
     if (coffeeButton) {
-      coffeeButton.isVisible = coffeeInStock;
       coffeeButton.addEventListener("click", () => {
         if (runtime.globalVars.isTransitioning === 1 || runtime.globalVars.shopOpen === 1 || !coffeeInStock) return;
+        if (varManager.instVars.Energy >= MAX_ENERGY) {
+            showSaveNotice("Энергия уже на максимуме", true);
+            return;
+        }
         coffeeInStock = false;
         varManager.instVars.Energy = Math.min(MAX_ENERGY, varManager.instVars.Energy + COFFEE_RESTORE);
         updateEnergyUI(); coffeeButton.isVisible = false;
+        void saveCheckpoint("action");
+      });
+    }
+
+    if (useCanButton) {
+      useCanButton.addEventListener("click", () => {
+        if (runtime.globalVars.isTransitioning === 1 || runtime.globalVars.shopOpen === 1 || cansInStock <= 0 || overlay) return;
+        cansInStock -= 1;
+        canTicks = 2; 
+        varManager.instVars.Energy = Math.min(MAX_ENERGY, varManager.instVars.Energy + 1); 
+        updateEnergyUI();
+        showSaveNotice("Съедены консервы (+1 сразу, +1 в 2 след.)", false);
+        if (cansInStock <= 0) useCanButton.isVisible = false;
+        void saveCheckpoint("action");
+      });
+    }
+
+    if (useCandleButton) {
+      useCandleButton.addEventListener("click", () => {
+        if (runtime.globalVars.isTransitioning === 1 || runtime.globalVars.shopOpen === 1 || candlesInStock <= 0 || overlay) return;
+        candlesInStock -= 1;
+        candleTicks = 3; 
+        updateEnergyUI();
+        showSaveNotice("Свечи зажжены (3 сигнала)", false);
+        if (candlesInStock <= 0) useCandleButton.isVisible = false;
+        void saveCheckpoint("action");
+      });
+    }
+
+    if (useCatFoodButton) {
+      useCatFoodButton.addEventListener("click", () => {
+        if (runtime.globalVars.isTransitioning === 1 || runtime.globalVars.shopOpen === 1 || varManager.instVars.CatFood <= 0 || overlay) return;
+        varManager.instVars.CatFood -= 1;
+        freeQuestionAvailable = true;
+        updateCatUI();
+        showSaveNotice("Кошка накормлена. След. вопрос бесплатный.", false);
+        if (varManager.instVars.CatFood <= 0) useCatFoodButton.isVisible = false;
         void saveCheckpoint("action");
       });
     }
@@ -1761,8 +1898,9 @@ runOnStartup((runtime) => {
       allCallMarks[String(callNumber)] = currentMarks.slice();
       return {
         version: 2, revision: ++saveRevision, savedAt: new Date().toISOString(), variables,
-        roomSelect: runtime.globalVars.roomSelect === 1 ? 1 : 0, coffeeInStock,
-        inventory: { coffeeInStock, catFood: varManager.instVars.CatFood },
+        roomSelect: runtime.globalVars.roomSelect === 1 ? 1 : 0,
+        inventory: { coffeeInStock, cansInStock, candlesInStock, catFood: varManager.instVars.CatFood },
+        activeEffects: { canTicks, candleTicks, freeQuestionAvailable },
         dialog: { tab: dialogTab === "questions" ? "radio" : dialogTab, device: currentDevice },
         questionsAsked: questionsAsked.map(Boolean), devicesUsed: devicesUsed.slice(), 
         chatHistory: chatHistory.slice(), deviceChatHistory: deviceChatHistory.slice(),
@@ -1902,6 +2040,7 @@ runOnStartup((runtime) => {
     }
 
     updateEnergyUI(); updateCreditsUI(); refreshShopTexts(); renderDialog(); updateCatUI();
+    updateInventoryUI();
 
     globalThis.sideEcho = {
       config: config,
