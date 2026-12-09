@@ -96,7 +96,7 @@ runOnStartup((runtime) => {
 
 
   // Аудио: общий AudioContext Construct, кэш декодированных дорожек.
-  const soundNames = ["menu_theme", "main_ambient1", "writeList1", "writeList2", "writeList3", "fax", "fax2", "fax3", "openList", "closeList", "device", "cantBuy", "itemBuy", "cordsSent", "newCall", "cordsNotSent", "energyReFill", "button4", "button1", "button2", "button3", "turn"];
+  const soundNames = ["menu_theme", "main_ambient1", "writeList1", "writeList2", "writeList3", "fax", "fax2", "fax3", "openList", "closeList", "device", "cantBuy", "itemBuy", "cordsSent", "newCall", "cordsNotSent", "energyReFill", "button4", "button1", "button2", "button3", "turn", "catAngry1", "catAngry2", "catHappy"];
   const audioBuffers = new Map();
   let audioScene = 0;
   let ambientSource = null;
@@ -115,20 +115,20 @@ runOnStartup((runtime) => {
     }
     return audioBuffers.get(name);
   }
-  function playSound(name, volume = 0.8) {
+  function playSound(name, volume = 0.8, onEnd = null) {
     const scene = audioScene;
     void getSound(name).then(buffer => {
       if (scene !== audioScene && !name.startsWith("button")) return;
       const audio = runtime.objects.Audio;
-      if (audio.isSilent) return;
+      if (audio.isSilent) { onEnd?.(); return; }
       const ctx = audio.audioContext;
       const source = ctx.createBufferSource();
       const gain = ctx.createGain();
       source.buffer = buffer; gain.gain.value = volume;
       source.connect(gain); gain.connect(audio.destinationNode);
-      source.onended = () => { source.disconnect(); gain.disconnect(); };
+      source.onended = () => { source.disconnect(); gain.disconnect(); if (scene === audioScene) onEnd?.(); };
       source.start();
-    }).catch(e => console.warn("SIDE ECHO: звук " + name, e));
+    }).catch(e => { console.warn("SIDE ECHO: звук " + name, e); if (scene === audioScene) onEnd?.(); });
   }
   const playClick = () => playSound("button" + (1 + randomInt(4)), 0.65);
   const playWriteList = () => playSound("writeList" + (1 + randomInt(3)));
@@ -895,13 +895,20 @@ runOnStartup((runtime) => {
     const titleText = get("endTitleText");
     const stats = endScreenStats || INITIAL_VARIABLES;
 
-    if (titleText) titleText.text = END_TEXT.title;
+    if (titleText) { titleText.isVisible = true; titleText.text = END_TEXT.title + "\nСтатус: " + (stats.Status || "Провал"); }
+    const panel = get("endPanel"); if (panel) panel.isVisible = true;
     for (const [objectName, label, varName] of END_FIELD_DEFS) {
       const obj = get(objectName);
-      if (obj) obj.text = `${label}: ${stats[varName] ?? 0}`;
+      if (obj) { obj.isVisible = true; obj.text = `${label}: ${stats[varName] ?? 0}`; }
+      if (obj && stats.Status === "Смерть") obj.isVisible = false;
     }
 
-    const endMenuButton = get("endMenuButton");
+    if (stats.Status === "Смерть") { const msg = get("endEnergyText"); if (msg) { msg.isVisible = true; msg.x = 200; msg.y = 350; msg.width = 1200; msg.height = 420; msg.text = "Вы переутомились и заснули прямо на рабочем месте. Пока вы спали ваше сознание было беззащитно и Эхо поработило ваш разум через наушники, теперь вы его часть..."; } }
+    if (stats.CoinSecret) {
+      for (const [name] of END_FIELD_DEFS) { const obj = get(name); if (obj) obj.isVisible = false; }
+      const msg = get("endEnergyText"); if (msg) { msg.isVisible = true; msg.x = 200; msg.y = 350; msg.width = 1200; msg.height = 420; msg.text = "Монета смерти: открыта секретная концовка."; }
+    }
+    const endMenuButton = get("endMenuButton"); if (endMenuButton) endMenuButton.isVisible = true;
     endMenuButton?.addEventListener("click", async () => {
         playClick();
       await storageOperation(deleteCheckpoint);
@@ -977,6 +984,12 @@ runOnStartup((runtime) => {
     // Ссылки на объекты HUD, диалогов и устройств
     // ------------------------------------------------------------------------
     const energyText = getOne("energyText");
+    const candleIndicator = energyText ? runtime.objects.energyText.createInstance(energyText.layer.name, 500, 35) : null;
+    if (candleIndicator) {
+      candleIndicator.width = 460; candleIndicator.height = 85;
+      // Text BBCode overrides the inherited energy counter font and colour.
+      candleIndicator.text = ""; candleIndicator.isVisible = false;
+    }
     const energyBar = getOne("energyBar");
     const energyBarBG = getOne("energyBarBg");
     const energyButtons = [
@@ -1029,9 +1042,12 @@ runOnStartup((runtime) => {
     const catFace = getOne("catFace");
 
     // Радиоприёмник: жёлтый экран, частота, standby-надпись, декоративная ручка
-    const radioFreqText = getOne("radioFreqText");
+    const radioFreqText = getAll("radioFreqText").sort((a,b)=>a.x-b.x)[0];
     const radioStandbyText = getOne("radioStandbyText");
     const radioTuneKnob = getOne("radioTuneKnob");
+    const radioControls = getAll("radioFreqText").sort((a,b)=>a.x-b.x);
+    const radioMinus = radioControls[1], radioPlus = radioControls[2];
+    if (radioMinus) radioMinus.text = "-"; if (radioPlus) radioPlus.text = "+";
 
     let overlay = null;
 
@@ -1057,20 +1073,16 @@ runOnStartup((runtime) => {
     let nextCallTimer = null;
     let isShopDisabled = restoredSave?.isShopDisabled === true;
     let isTutorialPhase = !restoredSave && !isShopDisabled;
-    let firstCallSoundPending = !restoredSave;
+    let firstCallSoundPending = !restoredSave || restoredSave?.firstCallPending === true;
 
-    let hasBoughtCatFood =
-      restoredSave?.hasBoughtCatFood !== undefined
-        ? restoredSave.hasBoughtCatFood
-        : restoredSave?.isCatFed || false;
-
-    let catState = 0;
-    if (hasBoughtCatFood) {
-      catState = restoredSave?.catState === 2 ? 2 : 1;
-    }
-
-    let catAngryTimer = restoredSave?.catAngryTimer || 0;
-    let echoMistakes = restoredSave?.echoMistakes || 0;
+    // Кошка привязана к номеру звонка, а не к таймеру.
+    let catTargetCall = restoredSave?.cat?.targetCall ?? 0;
+    let catCooldownThrough = restoredSave?.cat?.cooldownThrough ?? 0;
+    let catState = restoredSave?.cat?.state ? 1 : 0;
+    let catHissed = restoredSave?.cat?.hissed ?? restoredSave?.cat?.state === 2;
+    let catSoundToken = 0;
+    let catExposed = new Set(restoredSave?.checklistVersion === 2 ? restoredSave?.cat?.exposed ?? [] : []);
+    decisionPending = restoredSave?.betweenCalls === true;
 
     const devicesUsed = restoredSave?.devicesUsed || [false, false, false];
     const chatHistory = restoredSave?.chatHistory || [];
@@ -1089,14 +1101,16 @@ runOnStartup((runtime) => {
 
     // Загружаем инвентарь и активные эффекты
     let coffeeInStock = restoredSave?.inventory?.coffeeInStock ?? false;
+    let coinOwned = restoredSave?.inventory?.coinOwned === true;
+    let coinPurchased = coinOwned || restoredSave?.inventory?.coinPurchased === true;
+    let coinBusy = false;
     let cansInStock = restoredSave?.inventory?.cansInStock ?? restoredSave?.inventory?.cannedStock ?? 0;
     let candlesInStock = restoredSave?.inventory?.candlesInStock ?? restoredSave?.inventory?.candleStock ?? 0;
 
     let cannedActive = restoredSave?.consumables?.cannedActive?.filter(n => Number.isInteger(n) && n > 0) ?? (restoredSave?.activeEffects?.canTicks > 0 ? [restoredSave.activeEffects.canTicks] : []);
     let candleTicks = restoredSave?.consumables?.candleLeft ?? restoredSave?.activeEffects?.candleTicks ?? 0;
     const usedThisCall = { canned: !!restoredSave?.consumables?.usedThisCall?.canned, candle: !!restoredSave?.consumables?.usedThisCall?.candle };
-    let freeQuestionAvailable =
-      restoredSave?.activeEffects?.freeQuestionAvailable ?? false;
+
 
     // ------------------------------------------------------------------------
     // Список ожидания и текущий абонент
@@ -1131,8 +1145,38 @@ runOnStartup((runtime) => {
     let currentPerson = restoredSave?.currentPerson || shiftPersons[0] || null;
     let currentSpeaker = getSpeaker(currentPerson);
 
+    let tuned = restoredSave?.radio?.tuned ?? 1000;
+    let radioPhase = restoredSave?.radio?.phase === "connected" || (restoredSave && !restoredSave.radio && !firstCallSoundPending && !decisionPending) ? "connected" : "search";
+    let handshakeTimer = null;
+    function prepareRadio() {
+      radioPhase = "search"; catState = 0; catHissed = false; ++catSoundToken; catExposed.clear(); updateCatUI();
+      tuned = Math.max(1, Math.min(2000, Math.round(currentSpeaker.frequency * 10) - 5));
+      chatHistory.length = 0;
+
+      setRadioFrequency(); renderDialog();
+    }
+    function tuneRadio(delta) {
+      if (isGameOver || firstCallSoundPending || decisionPending || radioPhase !== "search") return;
+      tuned = (tuned - 1 + delta + 2000) % 2000 + 1;
+      setRadioFrequency();
+      if (tuned === Math.round(currentSpeaker.frequency * 10)) {
+        radioPhase = "handshake";
+        dialogTab = "radio";
+        chatHistory.length = 0;
+        chatHistory.push("Приём. Курьер вызывает Маяк-11. Маяк, ответьте...");
+        playSound("newCall"); beginCatCall(); updateInventoryUI(); renderDialog();
+        handshakeTimer = setTimeout(() => {
+          chatHistory.push("Приём. Говорит Маяк-11. Как слышно?"); renderDialog();
+          handshakeTimer = setTimeout(() => {
+            chatHistory.push(`${currentSpeaker.name}: ${generatePhrase("greetings")}`);
+            radioPhase = "connected"; renderDialog(); void saveCheckpoint("action");
+          }, 1200);
+        }, 1200);
+      }
+      void saveCheckpoint("action");
+    }
     function setRadioFrequency() {
-      const frequency = currentSpeaker?.frequency;
+      const frequency = tuned / 10;
       const hasSignal = Number.isFinite(frequency);
 
       if (radioStandbyText) {
@@ -1141,6 +1185,7 @@ runOnStartup((runtime) => {
 
       if (radioFreqText) {
         radioFreqText.isVisible = true;
+        if (radioMinus) radioMinus.isVisible = true; if (radioPlus) radioPlus.isVisible = true;
         radioFreqText.text = hasSignal
           ? `${frequency.toFixed(1)} MHZ`
           : "--- MHZ";
@@ -1152,12 +1197,13 @@ runOnStartup((runtime) => {
     function setRadioEmpty() {
       if (radioFreqText) {
         radioFreqText.isVisible = false;
+        if (radioMinus) radioMinus.isVisible = false; if (radioPlus) radioPlus.isVisible = false;
       }
 
       if (radioStandbyText) {
-        radioStandbyText.text = "Nobody was here";
+        radioStandbyText.text = "";
         radioStandbyText.opacity = 1;
-        radioStandbyText.isVisible = true;
+        radioStandbyText.isVisible = false;
         if (typeof radioStandbyText.moveToTop === "function") {
           radioStandbyText.moveToTop();
         }
@@ -1239,28 +1285,26 @@ runOnStartup((runtime) => {
       if (useCanButton) { useCanButton.text = `Съесть консервы (${cansInStock})`; useCanButton.isVisible = cansInStock > 0; }
       if (useCandleButton) { useCandleButton.text = candleTicks > 0 ? `Свеча горит: ${candleTicks}` : `Зажечь свечу (${candlesInStock})`; useCandleButton.isVisible = candlesInStock > 0 || candleTicks > 0; }
       if (useCatFoodButton) {
-        useCatFoodButton.text = `Покормить кошку (${varManager.instVars.CatFood})`;
-        useCatFoodButton.isVisible = varManager.instVars.CatFood > 0;
+        const target = decisionPending ? callNumber + 1 : callNumber;
+        const ready = (decisionPending || firstCallSoundPending || radioPhase === "search") && target <= 10 && target > catCooldownThrough && catTargetCall !== target;
+        useCatFoodButton.text = catTargetCall === target ? "Кошка накормлена" : target <= catCooldownThrough ? "Кошка отдыхает" : `Покормить кошку (${varManager.instVars.CatFood})`;
+        useCatFoodButton.isEnabled = ready;
+        useCatFoodButton.isVisible = varManager.instVars.CatFood > 0 && runtime.globalVars.roomSelect === 1 && !overlay && runtime.globalVars.shopOpen !== 1;
       }
     }
 
     function updateCatUI() {
       if (!catFace) return;
 
-      if (!hasBoughtCatFood) {
-        catState = 0;
-      } else if (catState === 0) {
-        catState = 1;
-      }
-
       catFace.animationSpeed = 0;
       catFace.stopAnimation();
       catFace.animationFrame = catState;
-      catFace.isVisible = runtime.globalVars.shopOpen !== 1 && !overlay;
+      catFace.isVisible = catState > 0 && runtime.globalVars.shopOpen !== 1 && !overlay;
 
       const view = viewRect(catFace.layer);
-      catFace.x = view.cx + view.w / 2 - 150;
-      catFace.y = view.cy + view.h / 2 - 150;
+      catFace.x = view.cx + view.w / 2 - 230;
+      catFace.y = view.cy + view.h / 2 - 160;
+      if (catFace.isVisible) catFace.moveToTop();
     }
 
     // ------------------------------------------------------------------------
@@ -1433,7 +1477,7 @@ runOnStartup((runtime) => {
         return;
       }
 
-      const fontSize = Math.max(12, (width / dialogText.width) * 20);
+      const fontSize = Math.max(12, (width / dialogText.width) * 18);
       const layoutKey = `${x1}:${y1}:${width}:${height}:${fontSize}`;
       if (mailScroller.style.display !== "block")
         mailScroller.style.display = "block";
@@ -1544,20 +1588,26 @@ runOnStartup((runtime) => {
     function askQuestion(i) {
       if (i < 0 || questionsAsked[i] || varManager.instVars.Energy <= 0) return;
 
-      // Логика бесплатного вопроса (Корм)
-      if (freeQuestionAvailable) {
-        freeQuestionAvailable = false;
-        showSaveNotice("Бесплатный вопрос использован!");
-      } else {
-        varManager.instVars.Energy -= 1;
-        varManager.instVars.EnergySpent += 1;
-        updateEnergyUI();
+      if (!radioClickAllowed()) return;
+      if (catState === 1 && !catHissed && [...catExposed].some(row => listMarks[row] !== 2)) {
+        catState = 2; catHissed = true;
+        const token = ++catSoundToken;
+        updateCatUI();
+        playSound(rnd(["catAngry1", "catAngry2"]), 0.8, () => {
+          if (token !== catSoundToken || catState !== 2) return;
+          catState = 1; updateCatUI(); void saveCheckpoint("action");
+        });
+        showSaveNotice("Кошка зашипела!", true);
       }
+      varManager.instVars.Energy -= 1;
+      varManager.instVars.EnergySpent += 1;
+      updateEnergyUI();
 
       questionsAsked[i] = true;
 
       const category = QUESTION_CATEGORIES[i];
       const answer = generatePhrase(category);
+      exposeCatMistakes([category]);
 
       chatHistory.push(`[color=#aaaaaa]> ${questions[i]}[/color]`);
       chatHistory.push(
@@ -1581,6 +1631,7 @@ runOnStartup((runtime) => {
     }
 
     function startNextCall() {
+      if (!decisionPending || isGameOver) return;
       if (callNumber >= 10) {
         isGameOver = true;
         openEndScreen();
@@ -1592,7 +1643,7 @@ runOnStartup((runtime) => {
       resetQuestions();
 
       usedThisCall.canned = false; usedThisCall.candle = false;
-      freeQuestionAvailable = false;
+
       let delta = cannedActive.length;
       cannedActive = cannedActive.map(n => n - 1).filter(n => n > 0);
       if (candleTicks > 0) { candleTicks--; delta++; }
@@ -1623,25 +1674,8 @@ runOnStartup((runtime) => {
       }
 
       decisionPending = false;
-      playSound("newCall");
-      setRadioFrequency();
-
-      chatHistory.length = 0;
-      if (currentSpeaker) {
-        chatHistory.push(
-          `[color=#84e6a6][b]${currentSpeaker.name}:[/b][/color]\n${generatePhrase("greetings")}`,
-        );
-      }
-      renderDialog();
-
-      echoMistakes = 0;
-
-      if (hasBoughtCatFood) {
-        catState = 1;
-      } else {
-        catState = 0;
-      }
-      updateCatUI();
+      prepareRadio();
+      updateInventoryUI();
 
       void saveCheckpoint("new-call");
     }
@@ -1706,12 +1740,13 @@ runOnStartup((runtime) => {
       return [
         { title: `Кофе (цена: ${COFFEE_PRICE})`, desc: `Восстанавливает ${COFFEE_RESTORE} энергии`,
           label: coffeeInStock ? "Куплено" : "Купить", buy: buyCoffee },
-        { title: `Кошачий корм (цена: ${CATFOOD_PRICE})`, desc: `Первый вопрос бесплатно, призывает кошку. Запас: ${varManager.instVars.CatFood}/${CATFOOD_MAX}`,
+        { title: `Кошачий корм (цена: ${CATFOOD_PRICE})`, desc: `Предупреждает о пропущенных ошибках Эха. Запас: ${varManager.instVars.CatFood}/${CATFOOD_MAX}`,
           label: "Купить", buy: buyCatFood },
         { title: `Консервы (цена: ${CAN_PRICE})`, desc: `+1 энергии сразу и +1 в начале двух следующих сигналов. Запас: ${cansInStock}/${CAN_MAX}`,
           label: "Купить", buy: buyCanned },
         { title: `Свеча (цена: ${CANDLE_PRICE})`, desc: `Горит ${3} сигнала: +1 энергии за сигнал, без штрафа темноты. Запас: ${candlesInStock}/${CANDLE_MAX}`,
           label: "Купить", buy: buyCandle },
+        { title: "Монета смерти (цена: 8)", desc: "60% — конец прохождения; 10% — секретная концовка; 30% — полная энергия. Только один раз.", label: coinPurchased ? "Куплено" : "Купить", buy: buyCoin },
       ];
     }
     function refreshShopList() {
@@ -1728,7 +1763,7 @@ runOnStartup((runtime) => {
       box.setAttribute("aria-label", "Товары магазина");
       Object.assign(box.style, {
         position: "fixed", zIndex: "999991", display: "none", flexDirection: "column", boxSizing: "border-box",
-        margin: "0", background: "transparent", color: "rgb(230, 242, 230)", fontFamily: "Arial, sans-serif", lineHeight: "1.2",
+        margin: "0", background: "#101719", color: "rgb(230, 242, 230)", fontFamily: "Arial, sans-serif", lineHeight: "1.2",
       });
       const scroll = document.createElement("div");
       Object.assign(scroll.style, {
@@ -1817,7 +1852,7 @@ runOnStartup((runtime) => {
       if (shopCoffeeText)
         shopCoffeeText.text = `Кофе (цена: ${COFFEE_PRICE}) ${coffeeInStock ? "— куплен" : ""}\n+${COFFEE_RESTORE} энергии`;
       if (shopCatFoodText)
-        shopCatFoodText.text = `Корм (цена: ${CATFOOD_PRICE})\nПервый вопрос бесплатно. Запас: ${varManager.instVars.CatFood}/${CATFOOD_MAX}`;
+        shopCatFoodText.text = `Корм (цена: ${CATFOOD_PRICE})\nПредупреждает об ошибках Эха. Запас: ${varManager.instVars.CatFood}/${CATFOOD_MAX}`;
       if (shopCanText)
         shopCanText.text = `Консервы (цена: ${CAN_PRICE})\nЗапас: ${cansInStock}/${CAN_MAX}`;
       if (shopCandleText)
@@ -1845,7 +1880,7 @@ runOnStartup((runtime) => {
 Перед началом смены ознакомьтесь с порядком работы!
 
 1. Подготовьтесь к смене
-- В начале игры вам доступен магазин. Вы можете приобрести необходимые товары: кофе, консервы, корм для кошки и свечи.
+- В начале игры вам доступен магазин. Вы можете приобрести необходимые товары: кофе, консервы, корм для кошки, свечи и монету смерти.
 - Магазин будет доступен только в начале игры. После его закрытия сделать новые покупки не получится: поставки на «Маяк» осуществляются только один раз за смену.
 - Распределите имеющиеся ресурсы разумно — пополнить запасы позже не удастся.
 - Консервы: +1 сразу и +1 в начале двух следующих сигналов. Свеча: +1 за каждый из трёх следующих сигналов, без штрафа темноты. Без свечи теряется 1 энергия. Используйте до первого вопроса или прибора, не чаще одного раза за сигнал.
@@ -1865,7 +1900,7 @@ runOnStartup((runtime) => {
 Помните: приборы помогают анализировать сигнал, но не определяют автоматически, человек перед вами или Эхо.
 
 5. Не забывайте о кошке
-- Используйте корм до первого вопроса или прибора: кошка придёт, а первый вопрос текущего сигнала будет бесплатным. Не более одной порции за сигнал.
+- Используйте корм между звонками: кошка придёт на следующий сигнал. Если пропустить ошибку Эха и задать следующий вопрос, кошка зашипит до конца разговора. Затем один звонок перезарядки.
 - Иногда кошка ведёт себя странно без видимой причины. Учитывайте, что кошки чувствительнее людей и острее реагируют на различного рода аномалии.
 
 6. Примите решение
@@ -1874,6 +1909,8 @@ runOnStartup((runtime) => {
 
 7. Следите за состоянием Рауля
 - Кофе восстанавливает 15 энергии, но не выше максимума. Её истощение приводит к снижению рассудка. Остерегайтесь темноты!
+
+Монета смерти: 8 талонов, один раз за смену. 60% — потеря прохождения, 10% — секретная концовка, 30% — полная энергия.
 
 Главное правило — не доверяйте одному признаку.
 Сопоставляйте ответы, документы и звуковые улики. Даже привычные вещи вокруг могут оказаться не такими надёжными, как кажется.
@@ -2090,6 +2127,8 @@ runOnStartup((runtime) => {
 
     const uiToHideInShop = [
       ...energyButtons,
+      candleIndicator,
+      radioStandbyText, radioFreqText, radioMinus, radioPlus, radioTuneKnob, getOne("radioPanel"), getOne("dialogPanel"),
       changeFrameButton,
       coffeeButton,
       useCanButton,
@@ -2125,7 +2164,7 @@ runOnStartup((runtime) => {
     // Видимость скрытых элементов сохраняется, чтобы восстановить её без потерь.
     // ------------------------------------------------------------------------
     function openShop() {
-      if (runtime.globalVars.shopOpen === 1) return;
+      if (runtime.globalVars.shopOpen === 1 || isShopDisabled) return;
       runtime.globalVars.shopOpen = 1;
       uiToHideInShop.forEach((b) => {
         savedDomVisibility.set(b, b.isVisible);
@@ -2159,8 +2198,12 @@ runOnStartup((runtime) => {
       updateCatUI();
 
       if (firstCallSoundPending && !isTutorialPhase && !overlay) {
+        setRadioEmpty();
+        updateInventoryUI();
         firstCallSoundPending = false;
-        playSound("newCall");
+        prepareRadio();
+        updateInventoryUI();
+        void saveCheckpoint("action");
       }
 
       if (!isShopDisabled) {
@@ -2235,13 +2278,14 @@ runOnStartup((runtime) => {
       closeOverlay("hint", hintParts);
       if (isTutorialPhase && !isShopDisabled) {
         isTutorialPhase = false;
-        setTimeout(() => openShop(), 300);
+        openShop();
       }
     };
 
     function openEndScreen() {
       if (runtime.layout.name !== GAME_LAYOUT) return;
       endScreenStats = {
+        Status: varManager.instVars.Energy <= 0 ? "Смерть" : (callNumber >= 10 && decisionPending && varManager.instVars.CouriersLost === 0 && varManager.instVars.ZonesLost === 0 && varManager.instVars.CouriersArrived === shiftPersons.filter(p => !p.isEcho).length ? "Успех" : "Провал"),
         CouriersArrived: varManager.instVars.CouriersArrived,
         CouriersLost: varManager.instVars.CouriersLost,
         ZonesLost: varManager.instVars.ZonesLost,
@@ -2251,6 +2295,70 @@ runOnStartup((runtime) => {
       runtime.goToLayout(END_LAYOUT);
     }
     const closeEndScreen = noop;
+
+    // Карта и монета: отдельные DOM-кнопки, не меняющие геометрию радио.
+    let mapModal = null, mapButton = null, coinButton = null;
+    function makeWallButton(label) {
+      const b = document.createElement("button"); b.type = "button"; b.textContent = label;
+      Object.assign(b.style, {position:"fixed", zIndex:"999980", background:"#273a32", color:"#e5e9d8", border:"2px solid #82988a", borderRadius:"3px", fontFamily:"Arial,sans-serif", cursor:"pointer", padding:"0", display:"none"});
+      document.body.appendChild(b); return b;
+    }
+    function closeMap() {
+      if (overlay !== "map") return;
+      mapModal?.remove(); mapModal = null; overlay = null; updateCatUI(); renderDialog();
+    }
+    function openMap() {
+      if (overlay || isGameOver || coinBusy || runtime.globalVars.shopOpen === 1 || runtime.globalVars.isTransitioning === 1) return;
+      playClick(); overlay = "map";
+      const modal = document.createElement("div"); mapModal = modal;
+      Object.assign(modal.style,{position:"fixed",inset:"0",zIndex:"1000000",background:"rgba(0,0,0,.94)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:"8px",padding:"12px",boxSizing:"border-box"});
+      modal.setAttribute("role","dialog"); modal.setAttribute("aria-modal","true"); modal.setAttribute("aria-label","Карта местности");
+      const close = document.createElement("button"); close.textContent = "Закрыть карту ×";
+      Object.assign(close.style,{background:"#273a32",color:"white",border:"1px solid #82988a",padding:"8px 20px",cursor:"pointer",font:"16px Arial"});
+      close.onclick = () => { playClick(); closeMap(); };
+      const img = document.createElement("img"); img.alt = "Карта местности Р-42-7";
+      Object.assign(img.style,{maxWidth:"100%",maxHeight:"calc(100% - 48px)",minHeight:"0",objectFit:"contain"});
+      modal.append(close,img); document.body.appendChild(modal); close.focus();
+      Promise.resolve(runtime.assets.getProjectFileUrl("terrain-map.jpg")).then(url=>{if(mapModal===modal) img.src=url;}).catch(()=>{img.alt="Не удалось загрузить карту";});
+    }
+    function mapEscape(e) { if(e.key === "Escape" && overlay === "map") { e.preventDefault(); closeMap(); } }
+    async function useCoin() {
+      if (!coinOwned || coinBusy || isGameOver || overlay || runtime.globalVars.shopOpen === 1 || runtime.globalVars.isTransitioning === 1) return;
+      coinBusy = true; coinOwned = false; playClick();
+      const roll = Math.random();
+      if (roll >= .7) {
+        varManager.instVars.Energy = MAX_ENERGY; updateEnergyUI();
+        showSaveNotice("Монета: энергия полностью восстановлена");
+        await saveCheckpoint("action"); coinBusy = false; return;
+      }
+      isGameOver = true; clearTimeout(handshakeTimer); clearTimeout(nextCallTimer); ++catSoundToken;
+      try { await storageOperation(deleteCheckpoint); }
+      catch(e) { console.error(e); showSaveNotice("Не удалось удалить сохранение",true); }
+      loadForNextGame = null;
+      if (roll >= .6) {
+        endScreenStats = { Status: "Секретная концовка", CoinSecret: true };
+        runtime.goToLayout(END_LAYOUT);
+      } else {
+        endScreenStats = null; runtime.goToLayout(MENU_LAYOUT);
+        // В браузере закрытие вкладки может быть запрещено.
+        try { window.close(); } catch(e) {}
+      }
+    }
+    if (typeof document !== "undefined" && !runtime.isInWorker) {
+      mapButton = makeWallButton("Карта местности"); mapButton.onclick = openMap;
+      coinButton = makeWallButton("Монета смерти"); coinButton.onclick = useCoin;
+      document.addEventListener("keydown",mapEscape);
+    }
+    function syncWallButtons() {
+      if (!mapButton || !coinButton) return;
+      const canvas = document.querySelector("canvas"); if (!canvas) return;
+      const r = canvas.getBoundingClientRect();
+      const ready = !overlay && !isGameOver && !coinBusy && runtime.globalVars.shopOpen !== 1 && runtime.globalVars.isTransitioning !== 1;
+      for (const [b,visible,x,y] of [[mapButton,ready && runtime.globalVars.roomSelect !== 1,.54,.15],[coinButton,ready && coinOwned,.54,.22]]) {
+        Object.assign(b.style,{display:visible?"block":"none",left:`${r.left+r.width*x}px`,top:`${r.top+r.height*y}px`,width:`${r.width*.15}px`,height:`${r.height*.052}px`,fontSize:`${Math.max(12,r.width*.013)}px`});
+      }
+    }
+
 
     setVisible(hintParts, false);
     setVisible(endParts, false);
@@ -2275,8 +2383,9 @@ runOnStartup((runtime) => {
     // Радиодействия и решения по абоненту
     // ------------------------------------------------------------------------
     const radioClickAllowed = () =>
+      !isGameOver &&
       !decisionPending &&
-      !firstCallSoundPending &&
+      !firstCallSoundPending && radioPhase === "connected" &&
       runtime.globalVars.isTransitioning !== 1 &&
       runtime.globalVars.shopOpen !== 1 &&
       !overlay;
@@ -2294,6 +2403,12 @@ runOnStartup((runtime) => {
     function handleDecision() {
       if (decisionPending) return;
       decisionPending = true;
+      if (catState > 0) catCooldownThrough = callNumber + 1;
+      catState = 0; ++catSoundToken;
+      catExposed.clear();
+      updateCatUI();
+      updateInventoryUI();
+      void saveCheckpoint("action");
 
       setRadioEmpty();
 
@@ -2301,10 +2416,12 @@ runOnStartup((runtime) => {
         runtime.callFunction("PlayStaticNoise");
       } catch (e) {}
 
-      nextCallTimer = setTimeout(() => {
-        nextCallTimer = null;
-        startNextCall();
-      }, 2000);
+      chatHistory.length = 0;
+      deviceChatHistory.length = 0;
+      dialogTab = "radio";
+      renderDialog();
+      if (varManager.instVars.Energy <= 0) { handleEnergyDepleted(); return; }
+      startNextCall();
     }
 
     // Оба ошибочных решения применяют один и тот же штраф энергии.
@@ -2416,7 +2533,17 @@ runOnStartup((runtime) => {
     // Звук Turn только при фактическом начале перехода между комнатами.
     let wasTurning = false;
     onRuntime("tick2", () => {
+      syncWallButtons();
       const turning = runtime.globalVars.isTransitioning === 1;
+      const devicesReady = radioClickAllowed();
+      for (const button of energyButtons) button.isEnabled = devicesReady;
+      if (candleIndicator) {
+        const candleLabel = `[size=22][color=#ffc752]Свеча горит: ${candleTicks} / 3[/color][/size]`;
+        if (candleIndicator.text !== candleLabel) candleIndicator.text = candleLabel;
+        candleIndicator.x = energyText.x + 490;
+        candleIndicator.y = energyText.y + 22;
+        candleIndicator.isVisible = candleTicks > 0 && runtime.globalVars.roomSelect !== 1 && !turning && !overlay && !isGameOver && runtime.globalVars.shopOpen !== 1;
+      }
       if (turning && !wasTurning) playSound("turn");
       wasTurning = turning;
       if (runtime.globalVars.shopOpen === 1) centerPartsOnScreen(shopParts);
@@ -2457,15 +2584,14 @@ runOnStartup((runtime) => {
         if (changeFrameButton.y !== targetY) changeFrameButton.y = targetY;
       }
 
-      if (catState === 2) {
-        catAngryTimer -= runtime.dt;
-        if (catAngryTimer <= 0) {
-          catState = hasBoughtCatFood ? 1 : 0;
-          updateCatUI();
-          void saveCheckpoint("action");
-        }
+      if (useCatFoodButton && coffeeButton) {
+        useCatFoodButton.x = coffeeButton.x;
+        useCatFoodButton.y = coffeeButton.y - 315;
+        useCatFoodButton.width = coffeeButton.width;
+        useCatFoodButton.height = coffeeButton.height;
+        useCatFoodButton.isVisible = varManager.instVars.CatFood > 0 && runtime.globalVars.roomSelect === 1 && !turning && !overlay && runtime.globalVars.shopOpen !== 1;
       }
-
+      if (catFace && catState > 0) updateCatUI();
       if (listPanel?.isVisible) renderListChecks();
       if (varManager.instVars.Energy !== lastDisplayedEnergy) updateEnergyUI();
       if (varManager.instVars.Credits !== lastDisplayedCredits)
@@ -2489,9 +2615,11 @@ runOnStartup((runtime) => {
         openShop();
       });
 
+    let shopExitConfirmed = false;
     function requestCloseShop() {
       if (runtime.globalVars.shopOpen === 0) return;
       if (runtime.globalVars.isTransitioning === 1) return;
+      if (varManager.instVars.Credits > 0 && !shopExitConfirmed) { shopExitConfirmed = true; showShopMessage("Остались талоны! Вернуться в магазин нельзя. Нажмите закрыть ещё раз для выхода."); return; }
       closeShop();
     }
 
@@ -2499,7 +2627,18 @@ runOnStartup((runtime) => {
       shopCloseButton.addEventListener("click", () => { playClick(); requestCloseShop(); });
     }
 
+    function buyCoin() {
+      shopExitConfirmed = false;
+      if (runtime.globalVars.shopOpen !== 1 || coinBusy) return;
+      if (coinPurchased) { showShopMessage("Монета уже приобретена"); return; }
+      if (varManager.instVars.Credits < 8) { showShopMessage("Не хватает талонов"); return; }
+      varManager.instVars.Credits -= 8; coinPurchased = true; coinOwned = true;
+      updateCreditsUI(); showShopMessage("Монета смерти куплена", true); refreshShopTexts();
+      void saveCheckpoint("purchase");
+    }
+
     function buyCoffee() {
+      shopExitConfirmed = false;
       if (runtime.globalVars.shopOpen === 0) return;
       if (coffeeInStock) { showShopMessage("Кофе уже куплен"); return; }
       if (varManager.instVars.Credits < COFFEE_PRICE) { showShopMessage("Не хватает талонов"); return; }
@@ -2509,6 +2648,7 @@ runOnStartup((runtime) => {
     }
 
     function buyCatFood() {
+      shopExitConfirmed = false;
       if (runtime.globalVars.shopOpen === 0) return;
       if (varManager.instVars.CatFood >= CATFOOD_MAX) { showShopMessage("Корма больше нет в наличии"); return; }
       if (varManager.instVars.Credits < CATFOOD_PRICE) { showShopMessage("Не хватает талонов"); return; }
@@ -2530,6 +2670,7 @@ runOnStartup((runtime) => {
     }
 
     function buyCandle() {
+      shopExitConfirmed = false;
       if (runtime.globalVars.shopOpen === 0) return;
       if (candlesInStock >= CANDLE_MAX) { showShopMessage("Свечей больше нет в наличии"); return; }
       if (varManager.instVars.Credits < CANDLE_PRICE) { showShopMessage("Не хватает талонов"); return; }
@@ -2612,22 +2753,24 @@ runOnStartup((runtime) => {
 
     if (useCatFoodButton) {
       useCatFoodButton.addEventListener("click", () => {
-        playClick();
-        if (varManager.instVars.CatFood <= 0 || !canUseBetweenSignals()) return;
-        if (freeQuestionAvailable) { showSaveNotice("Корм уже использован для этого сигнала", true); return; }
+        if (runtime.globalVars.roomSelect !== 1 || runtime.globalVars.isTransitioning === 1) return;
+        if (varManager.instVars.CatFood <= 0 || overlay || runtime.globalVars.shopOpen === 1 || isGameOver) return;
+        if (!decisionPending && !firstCallSoundPending && radioPhase !== "search") { showSaveNotice("Корм только между звонками", true); return; }
+        const target = decisionPending ? callNumber + 1 : callNumber;
+        if (target > 10 || target <= catCooldownThrough || catTargetCall === target) { showSaveNotice("Кошка недоступна", true); return; }
         varManager.instVars.CatFood -= 1;
-        freeQuestionAvailable = true;
-        hasBoughtCatFood = true;
-        catState = 1;
-        updateCatUI();
+        catTargetCall = target;
+        playSound("catHappy");
         updateInventoryUI();
-        showSaveNotice("Кошка накормлена. Первый вопрос бесплатный.", false);
+        showSaveNotice("Кошка придёт со следующим звонком.");
         void saveCheckpoint("action");
       });
     }
 
     energyButtons.forEach((button, index) => {
+      button.isEnabled = radioClickAllowed();
       button.addEventListener("click", () => {
+        if (!radioClickAllowed()) return;
         playClick();
         if (
           isGameOver ||
@@ -2679,7 +2822,7 @@ runOnStartup((runtime) => {
     const listCheckCells = listCheckCellsEarly.sort((a, b) => a.y - b.y);
     const listCrossCells = listCrossCellsEarly.sort((a, b) => a.y - b.y);
     const listParts = [...listRowTexts, ...listCheckCells, ...listCrossCells];
-    const setListParts = (visible) => setVisible(listParts, visible);
+    const setListParts = (visible) => { setVisible(listParts, visible); if (listButton) listButton.isVisible = !visible; };
 
     const checklistTexts =
       Array.isArray(config.checklist) && config.checklist.length
@@ -2692,7 +2835,7 @@ runOnStartup((runtime) => {
             "Однотипен голос?",
           ];
     listRowTexts.forEach((t, i) => {
-      t.text = checklistTexts[i] ?? "";
+      t.text = [checklistTexts[0], "Маршрут совпадает", "Груз совпадает", ...checklistTexts.slice(2)][i] ?? "";
     });
 
     if (listPanel) listPanel.isVisible = false;
@@ -2708,7 +2851,7 @@ runOnStartup((runtime) => {
       for (const [key, marks] of Object.entries(savedHistory)) {
         if (!/^[1-9]\d*$/.test(key) || !Array.isArray(marks)) continue;
         checklistHistory[key] = listRowTexts.map((_, i) =>
-          marks[i] === 1 || marks[i] === 2 ? marks[i] : 0,
+          (restoredSave?.checklistVersion === 2 ? marks[i] : (i === 1 || i === 2 ? 0 : marks[i > 2 ? i - 1 : i])) || 0,
         );
       }
     }
@@ -2717,7 +2860,7 @@ runOnStartup((runtime) => {
       ? restoredSave.listMarks
       : (checklistHistory[String(callNumber)] ?? []);
     const listMarks = listRowTexts.map((_, i) => {
-      const saved = restoredMarks[i];
+      const saved = restoredSave?.checklistVersion === 2 ? restoredMarks[i] : (i === 1 || i === 2 ? 0 : restoredMarks[i > 2 ? i - 1 : i]);
       return saved === 1 || saved === 2 ? saved : 0;
     });
 
@@ -2737,26 +2880,25 @@ runOnStartup((runtime) => {
     renderListChecks();
     setListParts(false);
 
-    // Общая логика галочки и крестика, включая реакцию кошки на отметку об Эхо.
+    // Строки существующего чек-листа: список, данные, погода, фон, голос.
+    function exposeCatMistakes(fields) {
+      if (catState !== 1 || !currentPerson?.isEcho) return;
+      const rows = { name: 0, frequency: 0, cargo: 2, route: 1, code_phrase: 0, weather: 3, biome: 4, wind: 4 };
+      for (const field of fields) {
+        if (currentPerson.mistakes?.includes(field) && rows[field] !== undefined) catExposed.add(rows[field]);
+      }
+    }
+    function beginCatCall() {
+      catState = catTargetCall === callNumber ? 1 : 0;
+      catHissed = false; ++catSoundToken;
+      catExposed.clear();
+      if (catState) exposeCatMistakes(["name", "frequency", "route"]);
+      updateCatUI();
+    }
     function setListMark(index, mark) {
       playWriteList();
       listMarks[index] = listMarks[index] === mark ? 0 : mark;
       renderListChecks();
-      void saveCheckpoint("action");
-
-      if (
-        listMarks[index] !== mark ||
-        !hasBoughtCatFood ||
-        !currentPerson?.isEcho ||
-        catState !== 1
-      ) {
-        return;
-      }
-
-      catState = 2;
-      catAngryTimer = 5;
-      updateCatUI();
-      showSaveNotice("Кошка зашипела!", true);
       void saveCheckpoint("action");
     }
 
@@ -2787,12 +2929,12 @@ runOnStartup((runtime) => {
         variables,
         roomSelect: runtime.globalVars.roomSelect === 1 ? 1 : 0,
         inventory: {
-          coffeeInStock,
+          coffeeInStock, coinOwned, coinPurchased,
           cansInStock,
           candlesInStock,
           catFood: varManager.instVars.CatFood,
         },
-        activeEffects: { canTicks: Math.max(0, ...cannedActive), candleTicks, freeQuestionAvailable },
+        activeEffects: { canTicks: Math.max(0, ...cannedActive), candleTicks },
         consumables: { cannedActive: cannedActive.slice(), candleLeft: candleTicks, usedThisCall: { ...usedThisCall } },
         dialog: {
           tab: dialogTab === "questions" ? "radio" : dialogTab,
@@ -2807,13 +2949,14 @@ runOnStartup((runtime) => {
         shiftPersons: shiftPersons,
         waitOrder: waitOrder.slice(),
         crossedCouriers: crossedCouriers.slice(),
+        checklistVersion: 2,
         listMarks: currentMarks,
         checklistHistory: allCallMarks,
         isShopDisabled: isShopDisabled,
-        catState: catState,
-        catAngryTimer: catAngryTimer,
-        echoMistakes: echoMistakes,
-        hasBoughtCatFood: hasBoughtCatFood,
+        betweenCalls: decisionPending,
+        firstCallPending: firstCallSoundPending,
+        radio: { tuned, phase: radioPhase },
+        cat: { targetCall: catTargetCall, cooldownThrough: catCooldownThrough, state: catState === 2 ? 1 : catState, hissed: catHissed, exposed: [...catExposed] },
       };
     }
 
@@ -2837,7 +2980,7 @@ runOnStartup((runtime) => {
     }
 
     function saveCheckpoint(reason) {
-      if (!SAVE_REASONS.has(reason)) return Promise.resolve(false);
+      if (!SAVE_REASONS.has(reason) || (coinBusy && isGameOver)) return Promise.resolve(false);
       const snapshot = makeCheckpoint();
       return storageOperation(() => writeCheckpoint(snapshot))
         .then(() => {
@@ -2855,7 +2998,7 @@ runOnStartup((runtime) => {
     // Указатель: hit-testing, вкладки, вопросы и ячейки чек-листа
     // ------------------------------------------------------------------------
     function isPointerOver(instance, clientX, clientY) {
-      if (!instance) return false;
+      if (!instance || !instance.isVisible) return false;
       const [lx, ly] = instance.layer.cssPxToLayer(clientX, clientY);
       const left = instance.x - instance.width * instance.originX;
       const right = instance.x + instance.width * (1 - instance.originX);
@@ -2874,6 +3017,8 @@ runOnStartup((runtime) => {
       )
         return;
 
+      if (isPointerOver(radioMinus, e.clientX, e.clientY)) { tuneRadio(-1); return; }
+      if (isPointerOver(radioPlus, e.clientX, e.clientY)) { tuneRadio(1); return; }
       if (isPointerOver(listButton, e.clientX, e.clientY)) {
         const expanded = !listPanel.isVisible;
         playSound(expanded ? "openList" : "closeList");
@@ -2959,14 +3104,22 @@ runOnStartup((runtime) => {
     onRuntime("tick", syncMailScroller);
     onRuntime("tick", syncShopList);
 
-    if (!restoredSave && chatHistory.length === 0) {
+    if (!restoredSave && !firstCallSoundPending && chatHistory.length === 0) {
       if (currentSpeaker)
         chatHistory.push(
           `[color=#84e6a6][b]${currentSpeaker.name}:[/b][/color]\n${generatePhrase("greetings")}`,
         );
     }
 
-    setRadioFrequency();
+    if (decisionPending) {
+      startNextCall();
+    } else if (restoredSave && firstCallSoundPending) {
+      firstCallSoundPending = false;
+      prepareRadio(); updateInventoryUI();
+      void saveCheckpoint("action");
+    } else if (radioPhase === "connected") setRadioFrequency();
+    else if (!firstCallSoundPending) { if (restoredSave?.radio?.phase === "search") setRadioFrequency(); else prepareRadio(); }
+    else setRadioEmpty();
     updateEnergyUI();
     updateCreditsUI();
     refreshShopTexts();
@@ -3007,6 +3160,8 @@ runOnStartup((runtime) => {
     };
 
     cleanup = () => {
+      mapModal?.remove(); mapButton?.remove(); coinButton?.remove();
+      if (typeof document !== "undefined") document.removeEventListener("keydown",mapEscape);
       unmountHintScroller();
       unmountMailScroller();
       unmountShopList();
@@ -3015,6 +3170,7 @@ runOnStartup((runtime) => {
       clearTimeout(creditsFlashTimer);
       clearTimeout(messageTimer);
       clearTimeout(nextCallTimer);
+      clearTimeout(handshakeTimer); ++catSoundToken;
       if (globalThis.sideEcho?.onNewCall) delete globalThis.sideEcho;
     };
   });
