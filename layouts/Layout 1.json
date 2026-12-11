@@ -439,7 +439,7 @@
           "sid": 636364914016915,
           "tags": "",
           "instanceVariables": {
-            "Energy": 35,
+            "Energy": 25,
             "roomSelect": false,
             "Credits": 15,
             "CatFood": 0,
@@ -473,7 +473,7 @@
         {
           "type": "energyText",
           "properties": {
-            "text": "100",
+            "text": "",
             "enable-bbcode": true,
             "font": "Arial",
             "size": 50,
@@ -491,7 +491,7 @@
             "wrapping": "word",
             "text-direction": "ltr",
             "icon-set": -1,
-            "initially-visible": true,
+            "initially-visible": false,
             "origin": "top-left",
             "read-aloud": false
           },
