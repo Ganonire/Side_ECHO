@@ -95,6 +95,9 @@ runOnStartup((runtime) => {
   };
 
 
+  // --------------------------------------------------------------------------
+  // Аудиосистема: кэширование, одноразовые звуки и фоновое сопровождение
+  // --------------------------------------------------------------------------
   // Аудио: общий AudioContext Construct, кэш декодированных дорожек.
   const soundNames = ["menu_theme", "main_ambient1", "writeList1", "writeList2", "writeList3", "fax", "fax2", "fax3", "openList", "closeList", "device", "cantBuy", "itemBuy", "cordsSent", "newCall", "cordsNotSent", "energyReFill", "button4", "button1", "button2", "button3", "turn", "catAngry1", "catAngry2", "catHappy"];
   const audioBuffers = new Map();
@@ -103,6 +106,7 @@ runOnStartup((runtime) => {
   let ambientGain = null;
   let ambientWanted = false;
   let ambientPending = false;
+  // В Map хранятся Promise'ы загрузки: одновременные вызовы используют одну задачу.
   function getSound(name) {
     if (!audioBuffers.has(name)) {
       const task = Promise.resolve().then(async () => {
@@ -115,6 +119,7 @@ runOnStartup((runtime) => {
     }
     return audioBuffers.get(name);
   }
+  // audioScene отсекает устаревшие async-колбэки после смены layout'а.
   function playSound(name, volume = 0.8, onEnd = null) {
     const scene = audioScene;
     void getSound(name).then(buffer => {
@@ -133,6 +138,7 @@ runOnStartup((runtime) => {
   const playClick = () => playSound("button" + (1 + randomInt(4)), 0.65);
   const playWriteList = () => playSound("writeList" + (1 + randomInt(3)));
   const playFax = () => playSound(rnd(["fax", "fax2", "fax3"]));
+  // Фон запускается в одном экземпляре; pending блокирует повтор во время загрузки.
   function startAmbient(track = "main_ambient1") {
     ambientWanted = true;
     if (ambientSource || ambientPending) return;
@@ -403,6 +409,7 @@ runOnStartup((runtime) => {
   // --------------------------------------------------------------------------
   // Файловое хранилище: очередь операций и выбор доступного backend'а
   // --------------------------------------------------------------------------
+  // Операции выполняются последовательно, чтобы чтение, запись и удаление не пересекались.
   function storageOperation(action) {
     queuedStorage = queuedStorage.catch(() => {}).then(action);
     return queuedStorage;
@@ -489,6 +496,7 @@ runOnStartup((runtime) => {
     }
   }
 
+  // Вызывается из обработчика клика: выбор папки требует пользовательского действия.
   function requestDocumentsFromClick({ forcePicker = false } = {}) {
     if (hasDesktopDocuments()) return Promise.resolve(true);
     if (hasPluginPreviewDocuments()) {
@@ -620,6 +628,7 @@ runOnStartup((runtime) => {
     }
   }
 
+  // После записи файл перечитывается: это подтверждает доступность сохранения.
   async function writeCheckpoint(data) {
     const contents = JSON.stringify(data, null, 2) + "\n";
     const nativeTag = getNativeSaveTag();
@@ -890,6 +899,9 @@ runOnStartup((runtime) => {
     });
   }
 
+  // --------------------------------------------------------------------------
+  // Отдельный layout результатов: обычные итоги, смерть и секретная концовка
+  // --------------------------------------------------------------------------
   async function initEndScreen() {
     const get = (name) => runtime.objects[name]?.getFirstInstance() ?? null;
     const titleText = get("endTitleText");
@@ -1128,6 +1140,7 @@ runOnStartup((runtime) => {
       }
       return a;
     }
+    // Проверяем, что сохранённый порядок — полноценная перестановка индексов смены.
     const isPermutation = (a, n) =>
       Array.isArray(a) &&
       a.length === n &&
@@ -1150,9 +1163,13 @@ runOnStartup((runtime) => {
     let currentPerson = restoredSave?.currentPerson || shiftPersons[0] || null;
     let currentSpeaker = getSpeaker(currentPerson);
 
+    // ------------------------------------------------------------------------
+    // Радиоприёмник: поиск частоты, handshake и установленное соединение
+    // ------------------------------------------------------------------------
     let tuned = restoredSave?.radio?.tuned ?? 1000;
     let radioPhase = restoredSave?.radio?.phase === "connected" || (restoredSave && !restoredSave.radio && !firstCallSoundPending && !decisionPending) ? "connected" : "search";
     let handshakeTimer = null;
+    // Подготовка нового вызова сбрасывает историю, кошку и временные состояния радио.
     function prepareRadio() {
       radioPhase = "search"; catState = 0; catHissed = false; ++catSoundToken; catExposed.clear(); updateCatUI();
       tuned = Math.max(1, Math.min(2000, Math.round(currentSpeaker.frequency * 10) - 5));
@@ -1160,6 +1177,7 @@ runOnStartup((runtime) => {
 
       setRadioFrequency(); renderDialog();
     }
+    // Частота хранится в десятых долях МГц; точное совпадение запускает handshake.
     function tuneRadio(delta, checkpoint = true) {
       if (isGameOver || firstCallSoundPending || decisionPending || radioPhase !== "search") return;
       tuned = (tuned - 1 + delta + 2000) % 2000 + 1;
@@ -1635,6 +1653,8 @@ runOnStartup((runtime) => {
       renderQuestions();
     }
 
+    // Энергия применяется при подключении: консервы дают +1 за активный заряд,
+    // свеча даёт +2 и защищает от штрафа темноты; без неё снимается 1 энергия.
     function applySignalEnergy() {
       let delta = cannedActive.length;
       cannedActive = cannedActive.map(n => n - 1).filter(n => n > 0);
@@ -1746,6 +1766,7 @@ runOnStartup((runtime) => {
     const SHOP_PART_NAMES = ["shopPanel", "shopTitleText", "shopCreditsText", "shopCloseButton"];
     const shopParts = SHOP_PART_NAMES.flatMap(getAll);
 
+    // DOM-каталог товаров создаётся только в браузере и размещается поверх панели.
     let shopList = null;
     function shopItems() {
       return [
@@ -2294,6 +2315,7 @@ runOnStartup((runtime) => {
       }
     };
 
+    // Собираем статистику заранее: отдельный END_LAYOUT получит её через endScreenStats.
     function openEndScreen() {
       if (runtime.layout.name !== GAME_LAYOUT) return;
       endScreenStats = {
@@ -2308,6 +2330,9 @@ runOnStartup((runtime) => {
     }
     const closeEndScreen = noop;
 
+    // ------------------------------------------------------------------------
+    // Карта местности, монета смерти и кнопки поверх игрового canvas
+    // ------------------------------------------------------------------------
     // Карта и монета: отдельные DOM-кнопки, не меняющие геометрию радио.
     let mapModal = null, mapButton = null, coinButton = null;
     function makeWallButton(label) {
@@ -2334,6 +2359,7 @@ runOnStartup((runtime) => {
       Promise.resolve(runtime.assets.getProjectFileUrl("terrain-map.jpg")).then(url=>{if(mapModal===modal) img.src=url;}).catch(()=>{img.alt="Не удалось загрузить карту";});
     }
     function mapEscape(e) { if(e.key === "Escape" && overlay === "map") { e.preventDefault(); closeMap(); } }
+    // Итог броска: 60% — неудача, 10% — секретная концовка, 30% — полная энергия.
     async function useCoin() {
       if (!coinOwned || coinBusy || isGameOver || overlay || runtime.globalVars.shopOpen === 1 || runtime.globalVars.isTransitioning === 1) return;
       coinBusy = true; coinOwned = false; playClick();
@@ -2361,6 +2387,7 @@ runOnStartup((runtime) => {
       coinButton = makeWallButton("Монета смерти"); coinButton.onclick = useCoin;
       document.addEventListener("keydown",mapEscape);
     }
+    // Координаты и размеры кнопок пересчитываются от фактических границ canvas.
     function syncWallButtons() {
       if (!mapButton || !coinButton) return;
       const canvas = document.querySelector("canvas"); if (!canvas) return;
@@ -2412,6 +2439,7 @@ runOnStartup((runtime) => {
         renderDialog();
       });
 
+    // Блокируем повторный выбор и сразу переводим игру к следующему вызову.
     function handleDecision() {
       if (decisionPending) return;
       decisionPending = true;
@@ -2632,6 +2660,9 @@ runOnStartup((runtime) => {
       shopCloseButton.addEventListener("click", () => { playClick(); requestCloseShop(); });
     }
 
+    // ------------------------------------------------------------------------
+    // Покупки: проверка магазина, остатка товара и баланса перед списанием
+    // ------------------------------------------------------------------------
     function buyModule() {
       shopExitConfirmed = false;
       if (runtime.globalVars.shopOpen !== 1) return;
@@ -2856,6 +2887,7 @@ runOnStartup((runtime) => {
 
     if (listPanel) listPanel.isVisible = false;
     if (listCloseButton) listCloseButton.isVisible = false;
+    // checklistVersion 2 добавляет строки маршрута и груза; старые saves сдвигаются.
     const checklistHistory = Object.create(null);
     const savedHistory = restoredSave?.checklistHistory;
 
@@ -2896,6 +2928,9 @@ runOnStartup((runtime) => {
     renderListChecks();
     setListParts(false);
 
+    // ------------------------------------------------------------------------
+    // Механика кошки: найденные несоответствия, появление и реакция на ошибки
+    // ------------------------------------------------------------------------
     // Строки существующего чек-листа: список, данные, погода, фон, голос.
     function exposeCatMistakes(fields) {
       if (catState !== 1 || !currentPerson?.isEcho) return;
@@ -2995,6 +3030,7 @@ runOnStartup((runtime) => {
       newGameSaveWarning = "";
     }
 
+    // После завершения игры новые снимки не создаются, чтобы не перезаписать итог.
     function saveCheckpoint(reason) {
       if (!SAVE_REASONS.has(reason) || isGameOver) return Promise.resolve(false);
       const snapshot = makeCheckpoint();
@@ -3171,6 +3207,7 @@ runOnStartup((runtime) => {
     onRuntime("tick", syncMailScroller);
     onRuntime("tick", syncShopList);
 
+    // Восстанавливаем радио из сохранения либо запускаем поиск для нового вызова.
     if (!restoredSave && !firstCallSoundPending && chatHistory.length === 0) {
       if (currentSpeaker)
         chatHistory.push(
@@ -3226,6 +3263,7 @@ runOnStartup((runtime) => {
       onDecision: null,
     };
 
+    // Удаляем DOM и отписываемся от событий, чтобы не оставлять следов при смене layout'а.
     cleanup = () => {
       radioHold = null;
       if (typeof window !== "undefined") {
