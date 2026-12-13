@@ -2584,11 +2584,32 @@ runOnStartup((runtime) => {
     // ------------------------------------------------------------------------
     // Кадровые обновления: позиционирование, таймеры и контроль энергии
     // ------------------------------------------------------------------------
-    // Звук Turn только при фактическом начале перехода между комнатами.
+    // При начале поворота запоминаем целевую комнату. После FadeOut она
+    // устанавливается принудительно, поэтому повторный переключатель roomSelect
+    // или другое действие не может вернуть камеру в исходную комнату.
     let wasTurning = false;
+    let turnTargetRoom = null;
+    let turnStartedAt = 0;
     onRuntime("tick2", () => {
-      syncWallButtons();
       const turning = runtime.globalVars.isTransitioning === 1;
+      if (turning && !wasTurning) {
+        turnTargetRoom = runtime.globalVars.roomSelect === 1 ? 0 : 1;
+        turnStartedAt = performance.now();
+        playSound("turn");
+      }
+
+      if (turnTargetRoom !== null) {
+        const turnFinished = !turning && wasTurning;
+        const fadeOutFinished = turning && performance.now() - turnStartedAt >= 350;
+        if (fadeOutFinished || turnFinished) {
+          runtime.globalVars.roomSelect = turnTargetRoom;
+          if (cameraObj) cameraObj.x = turnTargetRoom === 1 ? 2905 : 935;
+        }
+        if (turnFinished) turnTargetRoom = null;
+      }
+      wasTurning = turning;
+
+      syncWallButtons();
       const devicesReady = radioClickAllowed();
       energyButtons.forEach((button, i) => { if (!button) return; button.isEnabled = devicesReady && !devicesUsed[i] && (i !== 0 || noiseRemaining > 0); if (i === 0) button.text = `Анализатор шума (${noiseRemaining})`; });
       if (candleIndicator) {
@@ -2598,8 +2619,6 @@ runOnStartup((runtime) => {
         candleIndicator.y = energyText.y + 22;
         candleIndicator.isVisible = (candleTicks > 0 || candleProtected) && runtime.globalVars.roomSelect !== 1 && !turning && !overlay && !isGameOver && runtime.globalVars.shopOpen !== 1;
       }
-      if (turning && !wasTurning) playSound("turn");
-      wasTurning = turning;
       if (runtime.globalVars.shopOpen === 1) centerPartsOnScreen(shopParts);
 
       if (startHintTicks > 0 && --startHintTicks === 0) {
