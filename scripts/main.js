@@ -642,7 +642,7 @@ runOnStartup((runtime) => {
     const titleText = get("endTitleText");
     const stats = endScreenStats || INITIAL_VARIABLES;
 
-    if (titleText) { titleText.isVisible = true; titleText.text = END_TEXT.title + "\nСтатус: " + (stats.Status || "Провал"); }
+    if (titleText) { titleText.isVisible = true; titleText.text = END_TEXT.title + "\n" + (stats.Status || "Провал"); }
     const panel = get("endPanel"); if (panel) panel.isVisible = true;
     for (const [objectName, label, varName] of END_FIELD_DEFS) {
       const obj = get(objectName);
@@ -1449,6 +1449,9 @@ runOnStartup((runtime) => {
         const personIndex = (callNumber - 1) % shiftPersons.length;
         currentPerson = shiftPersons[personIndex];
         currentSpeaker = getSpeaker(currentPerson);
+
+        // Переключаем радиоприёмник на частоту следующего звонка
+        tuned = Math.round((currentSpeaker.frequency - 0.1) * 10);
         if (currentPerson.isEcho) varManager.instVars.EchoTalks += 1;
       }
 
@@ -2029,7 +2032,7 @@ runOnStartup((runtime) => {
     function openEndScreen() {
       if (runtime.layout.name !== GAME_LAYOUT) return;
       endScreenStats = {
-        Status: varManager.instVars.Energy <= 0 ? "Смерть" : (callNumber >= 10 && decisionPending && varManager.instVars.CouriersLost === 0 && varManager.instVars.ZonesLost === 0 && varManager.instVars.CouriersArrived === shiftPersons.filter(p => !p.isEcho).length ? "Успех" : "Провал"),
+        Status: varManager.instVars.Energy <= 0 ? "Смерть" : (callNumber >= 10 && decisionPending && varManager.instVars.CouriersLost === 0 && varManager.instVars.ZonesLost === 0 && varManager.instVars.CouriersArrived === shiftPersons.filter(p => !p.isEcho).length ? "Победа" : "Провал"),
         CouriersArrived: varManager.instVars.CouriersArrived,
         CouriersLost: varManager.instVars.CouriersLost,
         ZonesLost: varManager.instVars.ZonesLost,
