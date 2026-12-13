@@ -3,6 +3,11 @@
 // Рефакторинг без изменения баланса, формата сохранений и внешнего API sideEcho.
 // ============================================================================
 
+import { noop, randomInt, rnd, setVisible } from "./utils.js";
+import { END_TEXT, END_FIELD_DEFS, HINT_MEMO_TEXT } from "./content.js";
+import { generateShiftPersons } from "./generator.js";
+import { createAudioManager } from "./audio.js";
+
 runOnStartup((runtime) => {
   // --------------------------------------------------------------------------
   // Константы проекта и общее состояние
@@ -22,21 +27,6 @@ runOnStartup((runtime) => {
   const SETTINGS_LAYOUT = "SettingsMenu";
   const END_LAYOUT = "EndScreen";
 
-  const END_TEXT = Object.freeze({
-    title: "ИТОГИ СМЕНЫ",
-    arrived: "Курьеров дошло",
-    lost: "Курьеров потеряно",
-    zonesLost: "Зон потеряно",
-    echoTalks: "Разговоров с Эхо",
-    energySpent: "Энергии потрачено",
-  });
-  const END_FIELD_DEFS = Object.freeze([
-    ["endArrivedText", END_TEXT.arrived, "CouriersArrived"],
-    ["endLostText", END_TEXT.lost, "CouriersLost"],
-    ["endZonesText", END_TEXT.zonesLost, "ZonesLost"],
-    ["endEchoText", END_TEXT.echoTalks, "EchoTalks"],
-    ["endEnergyText", END_TEXT.energySpent, "EnergySpent"],
-  ]);
   const SETTINGS_TYPES = [
     "settingsTitleText",
     "settingsInfoText",
@@ -64,15 +54,6 @@ runOnStartup((runtime) => {
     EchoTalks: 0,
     EnergySpent: 0,
   });
-  const DEFAULT_MISTAKE_FIELDS = Object.freeze([
-    "frequency",
-    "cargo",
-    "route",
-    "weather",
-    "biome",
-    "wind",
-    "code_phrase",
-  ]);
   const QUESTION_CATEGORIES = Object.freeze([
     "code_phrase",
     "cargo",
@@ -87,85 +68,19 @@ runOnStartup((runtime) => {
     "action",
   ]);
 
-  const noop = () => {};
-  const randomInt = (max) => Math.floor(Math.random() * max);
-  const rnd = (items) => items[randomInt(items.length)];
-  const setVisible = (items, visible) => {
-    for (const item of items) item.isVisible = visible;
-  };
-
 
   // --------------------------------------------------------------------------
   // Аудиосистема: кэширование, одноразовые звуки и фоновое сопровождение
   // --------------------------------------------------------------------------
-  // Аудио: общий AudioContext Construct, кэш декодированных дорожек.
-  const soundNames = ["menu_theme", "main_ambient1", "writeList1", "writeList2", "writeList3", "fax", "fax2", "fax3", "openList", "closeList", "device", "cantBuy", "itemBuy", "cordsSent", "newCall", "cordsNotSent", "energyReFill", "button4", "button1", "button2", "button3", "turn", "catAngry1", "catAngry2", "catHappy"];
-  const audioBuffers = new Map();
-  let audioScene = 0;
-  let ambientSource = null;
-  let ambientGain = null;
-  let ambientWanted = false;
-  let ambientPending = false;
-  // В Map хранятся Promise'ы загрузки: одновременные вызовы используют одну задачу.
-  function getSound(name) {
-    if (!audioBuffers.has(name)) {
-      const task = Promise.resolve().then(async () => {
-        const audio = runtime.objects.Audio;
-        const url = runtime.assets.getMediaFileUrl(name + ".webm");
-        const bytes = await runtime.assets.fetchArrayBuffer(url);
-        return audio.audioContext.decodeAudioData(bytes);
-      }).catch(e => { audioBuffers.delete(name); throw e; });
-      audioBuffers.set(name, task);
-    }
-    return audioBuffers.get(name);
-  }
-  // audioScene отсекает устаревшие async-колбэки после смены layout'а.
-  function playSound(name, volume = 0.8, onEnd = null) {
-    const scene = audioScene;
-    void getSound(name).then(buffer => {
-      if (scene !== audioScene && !name.startsWith("button")) return;
-      const audio = runtime.objects.Audio;
-      if (audio.isSilent) { onEnd?.(); return; }
-      const ctx = audio.audioContext;
-      const source = ctx.createBufferSource();
-      const gain = ctx.createGain();
-      source.buffer = buffer; gain.gain.value = volume;
-      source.connect(gain); gain.connect(audio.destinationNode);
-      source.onended = () => { source.disconnect(); gain.disconnect(); if (scene === audioScene) onEnd?.(); };
-      source.start();
-    }).catch(e => { console.warn("SIDE ECHO: звук " + name, e); if (scene === audioScene) onEnd?.(); });
-  }
-  const playClick = () => playSound("button" + (1 + randomInt(4)), 0.65);
-  const playWriteList = () => playSound("writeList" + (1 + randomInt(3)));
-  const playFax = () => playSound(rnd(["fax", "fax2", "fax3"]));
-  // Фон запускается в одном экземпляре; pending блокирует повтор во время загрузки.
-  function startAmbient(track = "main_ambient1") {
-    ambientWanted = true;
-    if (ambientSource || ambientPending) return;
-    ambientPending = true;
-    const scene = audioScene;
-    void getSound(track).then(buffer => {
-      if (!ambientWanted || scene !== audioScene) return;
-      const audio = runtime.objects.Audio;
-      const ctx = audio.audioContext;
-      const source = ctx.createBufferSource();
-      const gain = ctx.createGain();
-      source.buffer = buffer; source.loop = true; gain.gain.value = 0.32;
-      source.connect(gain); gain.connect(audio.destinationNode);
-      source.start(); ambientSource = source; ambientGain = gain;
-    }).catch(e => console.warn("SIDE ECHO: ambient", e)).finally(() => {
-      if (scene === audioScene) ambientPending = false;
-    });
-  }
-  function stopAmbient() {
-    ambientWanted = false; ambientPending = false; audioScene++;
-    if (ambientSource) { try { ambientSource.stop(); } catch (_) {} ambientSource.disconnect(); }
-    ambientGain?.disconnect(); ambientSource = null; ambientGain = null;
-  }
-  // Предзагрузка не блокирует старт игры; ошибки звука не ломают механику.
-  function preloadSounds() {
-    for (const name of soundNames) void getSound(name).catch(e => console.warn("SIDE ECHO: preload", name, e));
-  }
+  const {
+    playSound,
+    playClick,
+    playWriteList,
+    playFax,
+    preloadSounds,
+    startAmbient,
+    stopAmbient,
+  } = createAudioManager(runtime);
 
   let queuedStorage = Promise.resolve();
   let loadForNextGame = null;
@@ -224,186 +139,6 @@ runOnStartup((runtime) => {
         .catch(() => ({ settings: {} }));
     }
     return configPromise;
-  }
-
-  // --------------------------------------------------------------------------
-  // Генератор персонажей и аномалий Эхо
-  // Случайные вызовы намеренно оставлены в исходном порядке: это сохраняет
-  // прежнее распределение и последовательность генерируемых значений.
-  // --------------------------------------------------------------------------
-
-  const GENDERS = Object.freeze(["masculine", "feminine"]);
-  const ROUTE_ENDPOINTS = Object.freeze(["start", "end"]);
-  const BOOLEAN_OPTIONS = Object.freeze([true, false]);
-  const ENGINE_SOUNDS = Object.freeze([
-    "Ровный гул двигателя",
-    "Стук и скрежет",
-    "Тишина, двигатель заглушен",
-  ]);
-  const OTHER_SOUNDS = Object.freeze([
-    "Посторонних звуков нет",
-    "Шорох листвы",
-    "Радиопомехи",
-    "Скрип металла",
-  ]);
-
-  function sampleUnique(items, count) {
-    const result = [];
-    const used = new Set();
-
-    // Не перемешиваем исходный массив: порядок материалов конфигурации важен.
-    while (result.length < count && used.size < items.length) {
-      const value = rnd(items);
-      if (used.has(value)) continue;
-      used.add(value);
-      result.push(value);
-    }
-    return result;
-  }
-
-  const allLocations = (materials) => [
-    ...(materials.locations?.sectors || []),
-    ...(materials.locations?.zones || []),
-    ...(materials.locations?.cities || []),
-  ];
-
-  function codePhrase(materials) {
-    if (!materials.code_phrase) return "Код не задан";
-    const gender = materials.code_phrase[rnd(GENDERS)];
-    return `${rnd(gender.adjectives)} ${rnd(gender.nouns)}`;
-  }
-
-  function realPerson(materials) {
-    const num = String(randomInt(99) + 1).padStart(2, "0");
-    const realWeather = rnd(materials.weather);
-    const realWind = rnd(materials.wind_options || BOOLEAN_OPTIONS);
-
-    return {
-      name: `${rnd(materials.animals)}-${num}`,
-      frequency: (randomInt(2000) + 1) / 10,
-      cargo: rnd(materials.cargo),
-      code_phrase: codePhrase(materials),
-      route: (() => {
-        const [start, end] = sampleUnique(allLocations(materials), 2);
-        return { start: start || "Неизвестно", end: end || "Неизвестно" };
-      })(),
-      weather: realWeather,
-      wind: realWind,
-      biome: rnd(materials.biomes),
-      analyzer: {
-        precipitation: realWeather,
-        wind: realWind ? "Сильный порывистый ветер" : "Штиль, ветра нет",
-        engine: rnd(ENGINE_SOUNDS),
-        other_sounds: rnd(OTHER_SOUNDS),
-      },
-    };
-  }
-
-  // Возвращает значение, отличающееся от реальных данных персонажа.
-  function makeDifferent(field, person, materials) {
-    switch (field) {
-      case "frequency": {
-        const target = Math.round(person.frequency * 10);
-        let value;
-        do {
-          value = randomInt(2000) + 1;
-        } while (value === target);
-        return value / 10;
-      }
-      case "cargo": {
-        const options = materials.cargo.filter(
-          (value) => value !== person.cargo,
-        );
-        return options.length > 0 ? rnd(options) : person.cargo + " (аномалия)";
-      }
-      case "code_phrase": {
-        let phrase = codePhrase(materials);
-        let attempts = 0;
-        while (phrase === person.code_phrase && attempts < 20) {
-          phrase = codePhrase(materials);
-          attempts += 1;
-        }
-        return phrase === person.code_phrase
-          ? person.code_phrase + " (искажение)"
-          : phrase;
-      }
-      case "route": {
-        const endpoint = rnd(ROUTE_ENDPOINTS);
-        const other = endpoint === "start" ? "end" : "start";
-        const options = allLocations(materials).filter(
-          (value) =>
-            value !== person.route[endpoint] && value !== person.route[other],
-        );
-        if (options.length === 0) {
-          return { ...person.route, [endpoint]: "Неизвестная зона" };
-        }
-        return { ...person.route, [endpoint]: rnd(options) };
-      }
-      case "weather": {
-        const options = materials.weather.filter(
-          (value) => value !== person.weather,
-        );
-        return options.length > 0
-          ? rnd(options)
-          : person.weather + " (искажение)";
-      }
-      case "wind":
-        return !person.wind;
-      case "biome": {
-        const options = materials.biomes.filter(
-          (value) => value !== person.biome,
-        );
-        return options.length > 0
-          ? rnd(options)
-          : person.biome + " (искажение)";
-      }
-      default:
-        return person[field];
-    }
-  }
-
-  function generatePerson(materials, echoChance) {
-    const person = realPerson(materials);
-    const isEcho = Math.random() < echoChance;
-    if (!isEcho) {
-      return { ...person, isEcho: false, mistakes: [], echo_value: {} };
-    }
-
-    // Эхо говорит по искажённой копии данных, а приборы видят реальные данные.
-    const echoValue = {
-      name: person.name,
-      frequency: person.frequency,
-      cargo: person.cargo,
-      code_phrase: person.code_phrase,
-      route: { ...person.route },
-      weather: person.weather,
-      wind: person.wind,
-      biome: person.biome,
-      monotony: rnd(materials.echo?.monotony_options || BOOLEAN_OPTIONS),
-      waiting_list: rnd(
-        materials.echo?.waiting_list_options || BOOLEAN_OPTIONS,
-      ),
-    };
-    const mistakeFields =
-      materials.echo?.mistake_fields || DEFAULT_MISTAKE_FIELDS;
-    const mistakes = sampleUnique(mistakeFields, 3);
-
-    for (const field of mistakes) {
-      echoValue[field] = makeDifferent(field, person, materials);
-    }
-    return { ...person, isEcho: true, mistakes, echo_value: echoValue };
-  }
-
-  function generateShiftPersons(materials, count, echoChance) {
-    const persons = Array.from({ length: count }, () =>
-      generatePerson(materials, echoChance),
-    );
-
-    // Смена всегда содержит хотя бы одного Эхо, как и в исходной версии.
-    if (!persons.some((person) => person.isEcho)) {
-      persons[0] = generatePerson(materials, 1);
-    }
-    return persons;
   }
 
   // --------------------------------------------------------------------------
@@ -1923,45 +1658,6 @@ runOnStartup((runtime) => {
     );
     const hintTextObject = getOne("hintText");
 
-    const HINT_MEMO_TEXT = `ПАМЯТКА ОПЕРАТОРА «МАЯКА»
-Перед началом смены ознакомьтесь с порядком работы!
-
-1. Подготовьтесь к смене
-- В начале игры вам доступен магазин. Вы можете приобрести необходимые товары: кофе, консервы, корм для кошки, свечи, монету смерти и модули анализатора шума.
-- Магазин будет доступен только в начале игры. После его закрытия сделать новые покупки не получится: поставки на «Маяк» осуществляются только один раз за смену.
-- Распределите имеющиеся ресурсы разумно — пополнить запасы позже не удастся.
-- Энергия: максимум 25. Кофе: +15. Консервы: +6 сразу и +1 в начале двух следующих сигналов. Свеча: +2 за каждый из двух следующих сигналов, без штрафа темноты. Без свечи теряется 1 энергия. Консервы и свечу используйте между сигналами. Анализатор шума: 3 использования за смену, каждый модуль добавляет 2; не чаще одного раза за сигнал.
-
-2. Получите сигнал
-- Примите вызов и выслушайте абонента.
-- Сверьтесь с информацией из факса.
-
-3. Проверьте абонента
-- Задавайте уточняющие вопросы, чтобы получить дополнительные сведения.
-- Каждый вопрос можно задать только один раз за разговор.
-- Слушайте не только ответы, но и голос.
-
-4. Изучите улики
-- Сопоставляйте полученные данные с ответами абонента и информацией из факса и анализаторов.
-- Отмечайте в чек-листе как совпадения, так и несоответствия.
-Помните: приборы помогают анализировать сигнал, но не определяют автоматически, человек перед вами или Эхо.
-
-5. Не забывайте о кошке
-- Используйте корм между звонками: кошка придёт на следующий сигнал. Если пропустить ошибку Эха и задать следующий вопрос, кошка зашипит; если завершить звонок до следующего вопроса, она не шипит. Затем один звонок перезарядки.
-- Иногда кошка ведёт себя странно без видимой причины. Учитывайте, что кошки чувствительнее людей и острее реагируют на различного рода аномалии.
-
-6. Примите решение
-- Выдайте одноразовое разрешение, если считаете абонента подлинным.
-- Или откажите в доступе, если подозреваете подделку.
-
-7. Следите за состоянием Рауля
-- Кофе восстанавливает 15 энергии, но не выше максимума. При нулевой энергии смена немедленно заканчивается смертью. Остерегайтесь темноты!
-
-Монета смерти: 8 талонов, один раз за смену. 60% — потеря прохождения, 10% — секретная концовка, 30% — полная энергия.
-
-Главное правило — не доверяйте одному признаку.
-Сопоставляйте ответы, документы и звуковые улики. Даже привычные вещи вокруг могут оказаться не такими надёжными, как кажется.
-«Маяк» — последняя линия связи. Будьте внимательны к каждому вызову.`;
 
     if (hintTextObject) hintTextObject.text = HINT_MEMO_TEXT;
 

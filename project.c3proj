@@ -212,6 +212,38 @@
 					"script-info": {
 						"purpose": "main"
 					}
+				},
+				{
+					"name": "utils.js",
+					"type": "application/javascript",
+					"sid": 188381205348414,
+					"script-info": {
+						"purpose": "none"
+					}
+				},
+				{
+					"name": "content.js",
+					"type": "application/javascript",
+					"sid": 742995136963906,
+					"script-info": {
+						"purpose": "none"
+					}
+				},
+				{
+					"name": "generator.js",
+					"type": "application/javascript",
+					"sid": 994507397641488,
+					"script-info": {
+						"purpose": "none"
+					}
+				},
+				{
+					"name": "audio.js",
+					"type": "application/javascript",
+					"sid": 247309261111254,
+					"script-info": {
+						"purpose": "none"
+					}
 				}
 			],
 			"subfolders": []
