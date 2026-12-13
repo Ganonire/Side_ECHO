@@ -1160,6 +1160,16 @@ runOnStartup((runtime) => {
       return person?.isEcho && person.echo_value ? person.echo_value : person;
     }
 
+    // Служебные реплики и вопросы всегда серые и начинаются со стрелки.
+    function formatRadioNotice(text) {
+      return `[color=#aaaaaa]> ${text}[/color]`;
+    }
+
+    // Имя абонента выделено жирным, а его ответ всегда начинается с новой строки.
+    function formatCallerReply(text) {
+      return `[color=#84e6a6][b]${currentSpeaker.name}:[/b][/color]\n${text}`;
+    }
+
     let currentPerson = restoredSave?.currentPerson || shiftPersons[0] || null;
     let currentSpeaker = getSpeaker(currentPerson);
 
@@ -1170,29 +1180,34 @@ runOnStartup((runtime) => {
     let radioPhase = restoredSave?.radio?.phase === "connected" || (restoredSave && !restoredSave.radio && !firstCallSoundPending && !decisionPending) ? "connected" : "search";
     let handshakeTimer = null;
     // Подготовка нового вызова сбрасывает историю, кошку и временные состояния радио.
-    function prepareRadio() {
+    // Между звонками resetFrequency=false сохраняет частоту, выбранную игроком.
+    function prepareRadio(resetFrequency = true) {
       radioPhase = "search"; catState = 0; catHissed = false; ++catSoundToken; catExposed.clear(); updateCatUI();
-      tuned = Math.max(1, Math.min(2000, Math.round(currentSpeaker.frequency * 10) - 5));
+      if (resetFrequency) {
+        tuned = Math.max(1, Math.min(2000, Math.round(currentSpeaker.frequency * 10) - 5));
+      }
       chatHistory.length = 0;
 
       setRadioFrequency(); renderDialog();
     }
-    // Частота хранится в десятых долях МГц; точное совпадение запускает handshake.
+    // Частота хранится в десятых долях МГц; диапазон 0.1–200.0 не зацикливается.
     function tuneRadio(delta, checkpoint = true) {
       if (isGameOver || firstCallSoundPending || decisionPending || radioPhase !== "search") return;
-      tuned = (tuned - 1 + delta + 2000) % 2000 + 1;
+      const nextTuned = Math.max(1, Math.min(2000, tuned + delta));
+      if (nextTuned === tuned) return;
+      tuned = nextTuned;
       setRadioFrequency();
       if (tuned === Math.round(currentSpeaker.frequency * 10)) {
         radioPhase = "handshake";
         if (!applySignalEnergy()) return;
         dialogTab = "radio";
         chatHistory.length = 0;
-        chatHistory.push("Приём. Курьер вызывает Маяк-11. Маяк, ответьте...");
+        chatHistory.push(formatRadioNotice("Приём. Курьер вызывает Маяк-11. Маяк, ответьте..."));
         playSound("newCall"); beginCatCall(); updateInventoryUI(); renderDialog();
         handshakeTimer = setTimeout(() => {
-          chatHistory.push("Приём. Говорит Маяк-11. Как слышно?"); renderDialog();
+          chatHistory.push(formatRadioNotice("Приём. Говорит Маяк-11. Как слышно?")); renderDialog();
           handshakeTimer = setTimeout(() => {
-            chatHistory.push(`${currentSpeaker.name}: ${generatePhrase("greetings")}`);
+            chatHistory.push(formatCallerReply(generatePhrase("greetings")));
             radioPhase = "connected"; renderDialog(); void saveCheckpoint("action");
           }, 1200);
         }, 1200);
@@ -1632,10 +1647,8 @@ runOnStartup((runtime) => {
       const answer = generatePhrase(category);
       exposeCatMistakes([category]);
 
-      chatHistory.push(`[color=#aaaaaa]> ${questions[i]}[/color]`);
-      chatHistory.push(
-        `[color=#84e6a6][b]${currentSpeaker.name}:[/b][/color]\n${answer}`,
-      );
+      chatHistory.push(formatRadioNotice(questions[i]));
+      chatHistory.push(formatCallerReply(answer));
 
       dialogTab = "radio";
       renderQuestions();
@@ -1705,7 +1718,8 @@ runOnStartup((runtime) => {
       }
 
       decisionPending = false;
-      prepareRadio();
+      // Не подстраиваем следующий звонок автоматически: игрок продолжает с той же частоты.
+      prepareRadio(false);
       updateInventoryUI();
 
       void saveCheckpoint("new-call");
@@ -2993,7 +3007,13 @@ runOnStartup((runtime) => {
         },
         questionsAsked: questionsAsked.map(Boolean),
         devicesUsed: devicesUsed.slice(),
-        chatHistory: radioPhase === "handshake" ? [...chatHistory.slice(0, 1), "Приём. Говорит Маяк-11. Как слышно?", `${currentSpeaker.name}: ${generatePhrase("greetings")}`] : chatHistory.slice(),
+        chatHistory: radioPhase === "handshake"
+          ? [
+              ...chatHistory.slice(0, 1),
+              formatRadioNotice("Приём. Говорит Маяк-11. Как слышно?"),
+              formatCallerReply(generatePhrase("greetings")),
+            ]
+          : chatHistory.slice(),
         deviceChatHistory: deviceChatHistory.slice(),
         callNumber,
         currentPerson: currentPerson,
@@ -3075,10 +3095,11 @@ runOnStartup((runtime) => {
     }
     function startRadioHold(e, delta, button) {
       if (radioHold || !canTuneHeldRadio()) return;
+      const previousTuned = tuned;
       tuneRadio(delta);
-      if (!canTuneHeldRadio()) return;
+      if (tuned === previousTuned || !canTuneHeldRadio()) return;
       const now = performance.now();
-      radioHold = { id: e.pointerId, delta, button, started: now, next: now + 350, dirty: false };
+      radioHold = { id: e.pointerId, delta, button, started: now, next: now + 250, dirty: false };
     }
     function updateRadioHold() {
       if (!radioHold) return;
@@ -3086,10 +3107,12 @@ runOnStartup((runtime) => {
       const now = performance.now();
       if (now < radioHold.next) return;
       const elapsed = now - radioHold.started;
-      radioHold.next = now + (elapsed < 1000 ? 120 : elapsed < 2000 ? 65 : 35);
-      radioHold.dirty = true;
+      radioHold.next = now + (elapsed < 1000 ? 80 : elapsed < 2000 ? 40 : 20);
+      const previousTuned = tuned;
       // Не перескакиваем частоты: каждый шаг проверяет наличие сигнала.
       tuneRadio(radioHold.delta, false);
+      if (tuned === previousTuned) { stopRadioHold(); return; }
+      radioHold.dirty = true;
       if (!canTuneHeldRadio()) stopRadioHold();
     }
     function radioHoldMove(e) {
@@ -3210,9 +3233,7 @@ runOnStartup((runtime) => {
     // Восстанавливаем радио из сохранения либо запускаем поиск для нового вызова.
     if (!restoredSave && !firstCallSoundPending && chatHistory.length === 0) {
       if (currentSpeaker)
-        chatHistory.push(
-          `[color=#84e6a6][b]${currentSpeaker.name}:[/b][/color]\n${generatePhrase("greetings")}`,
-        );
+        chatHistory.push(formatCallerReply(generatePhrase("greetings")));
     }
 
     if (decisionPending) {
