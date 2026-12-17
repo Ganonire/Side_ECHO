@@ -1,6 +1,6 @@
 // ============================================================================
 // SIDE ECHO — генератор персонажей и аномалий Эхо
-// Порядок случайных вызовов сохранён без изменений.
+// Кодовая фраза исключена из генерации персонажей и ошибок.
 // ============================================================================
 
 import { randomInt, rnd } from "./utils.js";
@@ -12,16 +12,13 @@ const DEFAULT_MISTAKE_FIELDS = Object.freeze([
   "weather",
   "biome",
   "wind",
-  "code_phrase",
 ]);
 
 // --------------------------------------------------------------------------
 // Генератор персонажей и аномалий Эхо
-// Случайные вызовы намеренно оставлены в исходном порядке: это сохраняет
-// прежнее распределение и последовательность генерируемых значений.
+// Из оставшихся полей выбираются три уникальных ошибки Эха.
 // --------------------------------------------------------------------------
 
-const GENDERS = Object.freeze(["masculine", "feminine"]);
 const ROUTE_ENDPOINTS = Object.freeze(["start", "end"]);
 const BOOLEAN_OPTIONS = Object.freeze([true, false]);
 const ENGINE_SOUNDS = Object.freeze([
@@ -56,12 +53,6 @@ const allLocations = (materials) => [
   ...(materials.locations?.cities || []),
 ];
 
-function codePhrase(materials) {
-  if (!materials.code_phrase) return "Код не задан";
-  const gender = materials.code_phrase[rnd(GENDERS)];
-  return `${rnd(gender.adjectives)} ${rnd(gender.nouns)}`;
-}
-
 function realPerson(materials) {
   const num = String(randomInt(99) + 1).padStart(2, "0");
   const realWeather = rnd(materials.weather);
@@ -71,7 +62,6 @@ function realPerson(materials) {
     name: `${rnd(materials.animals)}-${num}`,
     frequency: (randomInt(2000) + 1) / 10,
     cargo: rnd(materials.cargo),
-    code_phrase: codePhrase(materials),
     route: (() => {
       const [start, end] = sampleUnique(allLocations(materials), 2);
       return { start: start || "Неизвестно", end: end || "Неизвестно" };
@@ -104,17 +94,6 @@ function makeDifferent(field, person, materials) {
         (value) => value !== person.cargo,
       );
       return options.length > 0 ? rnd(options) : person.cargo + " (аномалия)";
-    }
-    case "code_phrase": {
-      let phrase = codePhrase(materials);
-      let attempts = 0;
-      while (phrase === person.code_phrase && attempts < 20) {
-        phrase = codePhrase(materials);
-        attempts += 1;
-      }
-      return phrase === person.code_phrase
-        ? person.code_phrase + " (искажение)"
-        : phrase;
     }
     case "route": {
       const endpoint = rnd(ROUTE_ENDPOINTS);
@@ -163,7 +142,6 @@ function generatePerson(materials, echoChance) {
     name: person.name,
     frequency: person.frequency,
     cargo: person.cargo,
-    code_phrase: person.code_phrase,
     route: { ...person.route },
     weather: person.weather,
     wind: person.wind,
@@ -174,7 +152,8 @@ function generatePerson(materials, echoChance) {
     ),
   };
   const mistakeFields =
-    materials.echo?.mistake_fields || DEFAULT_MISTAKE_FIELDS;
+    (materials.echo?.mistake_fields || DEFAULT_MISTAKE_FIELDS)
+      .filter(field => DEFAULT_MISTAKE_FIELDS.includes(field));
   const mistakes = sampleUnique(mistakeFields, 3);
 
   for (const field of mistakes) {

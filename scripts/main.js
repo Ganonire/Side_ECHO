@@ -1,6 +1,6 @@
 // ============================================================================
 // SIDE ECHO — основной игровой сценарий
-// Рефакторинг без изменения баланса, формата сохранений и внешнего API sideEcho.
+// Правила кошки и диалогов; формат сохранений совместим с предыдущей версией.
 // ============================================================================
 
 import { noop, randomInt, rnd, setVisible } from "./utils.js";
@@ -55,7 +55,6 @@ runOnStartup((runtime) => {
     EnergySpent: 0,
   });
   const QUESTION_CATEGORIES = Object.freeze([
-    "code_phrase",
     "cargo",
     "weather",
     "biome",
@@ -809,7 +808,7 @@ runOnStartup((runtime) => {
     const COFFEE_MAX = 1;
     const CAN_PRICE = 4;
     const CAN_MAX = 2;
-    const CATFOOD_PRICE = 2;
+    const CATFOOD_PRICE = 3;
     const CATFOOD_MAX = 3;
     const CANDLE_PRICE = 2;
     const CANDLE_MAX = 2;
@@ -826,17 +825,29 @@ runOnStartup((runtime) => {
     let isTutorialPhase = !restoredSave && !isShopDisabled;
     let firstCallSoundPending = !restoredSave || restoredSave?.firstCallPending === true;
 
-    // Кошка привязана к номеру звонка, а не к таймеру.
-    let catTargetCall = restoredSave?.cat?.targetCall ?? 0;
-    let catCooldownThrough = restoredSave?.cat?.cooldownThrough ?? 0;
-    let catState = restoredSave?.cat?.state ? 1 : 0;
-    let catHissed = restoredSave?.cat?.hissed ?? restoredSave?.cat?.state === 2;
-    let catSoundToken = 0;
-    let catExposed = new Set(restoredSave?.checklistVersion === 2 ? restoredSave?.cat?.exposed ?? [] : []);
+    // Кадры: 0 — пунктир (нет кошки), 1 — спокойная, 2 — шипящая.
+    // После кормления кошка появляется сразу и остаётся до первого шипения.
+    const savedCat = restoredSave?.cat;
+    let catTargetCall = savedCat?.targetCall ?? 0;
+    let catCooldownThrough = savedCat?.cooldownThrough ?? 0;
+    let catState = savedCat?.state === 2 || (savedCat?.state === 1 && savedCat?.hissed)
+      ? 2 : savedCat?.state === 1 ? 1 : 0;
+    if (catState === 0 && catTargetCall > catCooldownThrough && catTargetCall > 0) catState = 1;
+    if (catState > 0) catTargetCall = 0; // корм уже был использован
+    const catExposed = new Set(savedCat?.version === 2 ? savedCat.exposed ?? [] : []);
     decisionPending = restoredSave?.betweenCalls === true;
 
     const devicesUsed = restoredSave?.devicesUsed || [false, false, false];
     const chatHistory = restoredSave?.chatHistory || [];
+    // В старом сохранении убираем только пару «вопрос о кодовой фразе / ответ»,
+    // сохраняя остальные реплики и потраченную энергию.
+    if (restoredSave && restoredSave.questionVersion !== 2) {
+      for (let i = chatHistory.length - 1; i >= 0; i--) {
+        if (/^\[color=#aaaaaa\]>.*(?:кодовую фразу|кодовая фраза)/i.test(chatHistory[i])) {
+          chatHistory.splice(i, 2);
+        }
+      }
+    }
     const deviceChatHistory = restoredSave?.deviceChatHistory || [];
     let callNumber =
       Number.isInteger(restoredSave?.callNumber) && restoredSave.callNumber >= 1
@@ -906,6 +917,15 @@ runOnStartup((runtime) => {
     }
 
     let currentPerson = restoredSave?.currentPerson || shiftPersons[0] || null;
+    // Кодовая фраза больше не является уликой, включая продолжение старой смены.
+    // Остальные данные и ошибки уже сгенерированных курьеров не меняем.
+    for (const person of [...shiftPersons, currentPerson]) {
+      if (!person) continue;
+      delete person.code_phrase;
+      if (person.echo_value) delete person.echo_value.code_phrase;
+      if (Array.isArray(person.mistakes))
+        person.mistakes = person.mistakes.filter(field => field !== "code_phrase");
+    }
     let currentSpeaker = getSpeaker(currentPerson);
 
     // ------------------------------------------------------------------------
@@ -914,10 +934,10 @@ runOnStartup((runtime) => {
     let tuned = restoredSave?.radio?.tuned ?? 1000;
     let radioPhase = restoredSave?.radio?.phase === "connected" || (restoredSave && !restoredSave.radio && !firstCallSoundPending && !decisionPending) ? "connected" : "search";
     let handshakeTimer = null;
-    // Подготовка нового вызова сбрасывает историю, кошку и временные состояния радио.
+    // Подготовка вызова сбрасывает историю и улики, но спокойная кошка остаётся.
     // Между звонками resetFrequency=false сохраняет частоту, выбранную игроком.
     function prepareRadio(resetFrequency = true) {
-      radioPhase = "search"; catState = 0; catHissed = false; ++catSoundToken; catExposed.clear(); updateCatUI();
+      radioPhase = "search"; catExposed.clear(); updateCatUI();
       if (resetFrequency) {
         tuned = Math.max(1, Math.min(2000, Math.round(currentSpeaker.frequency * 10) - 5));
       }
@@ -1061,9 +1081,10 @@ runOnStartup((runtime) => {
       if (useCandleButton) { useCandleButton.text = candleTicks > 0 ? `Свеча горит: ${candleTicks}` : `Зажечь свечу (${candlesInStock})`; useCandleButton.isVisible = candlesInStock > 0 || candleTicks > 0; }
       if (useCatFoodButton) {
         const target = decisionPending ? callNumber + 1 : callNumber;
-        const ready = (decisionPending || firstCallSoundPending || radioPhase === "search") && target <= 10 && target > catCooldownThrough && catTargetCall !== target;
-        useCatFoodButton.text = catTargetCall === target ? "Кошка накормлена" : target <= catCooldownThrough ? "Кошка отдыхает" : `Покормить кошку (${varManager.instVars.CatFood})`;
-        useCatFoodButton.isEnabled = ready;
+        useCatFoodButton.text = catState === 2 ? "Кошка шипит"
+          : catState === 1 || catTargetCall === target ? "Кошка накормлена"
+          : target <= catCooldownThrough ? "Кошка отдыхает" : `Покормить кошку (${varManager.instVars.CatFood})`;
+        useCatFoodButton.isEnabled = canFeedCat();
         useCatFoodButton.isVisible = varManager.instVars.CatFood > 0 && runtime.globalVars.roomSelect === 1 && !overlay && runtime.globalVars.shopOpen !== 1;
       }
     }
@@ -1071,15 +1092,16 @@ runOnStartup((runtime) => {
     function updateCatUI() {
       if (!catFace) return;
 
-      catFace.animationSpeed = 0;
-      catFace.stopAnimation();
-      catFace.animationFrame = catState;
-      catFace.isVisible = catState > 0 && runtime.globalVars.shopOpen !== 1 && !overlay;
-
-      const view = viewRect(catFace.layer);
-      catFace.x = view.cx + view.w / 2 - 230;
-      catFace.y = view.cy + view.h / 2 - 160;
-      if (catFace.isVisible) catFace.moveToTop();
+      if (catFace.animationSpeed !== 0) {
+        catFace.stopAnimation();
+        catFace.animationSpeed = 0;
+      }
+      if (catFace.animationFrame !== catState) catFace.animationFrame = catState;
+      // Кошка закреплена в первой комнате, не следует за камерой.
+      catFace.x = 1647.5;
+      catFace.y = 730.5;
+      const visible = runtime.globalVars.roomSelect !== 1 && !isGameOver;
+      if (catFace.isVisible !== visible) catFace.isVisible = visible;
     }
 
     // ------------------------------------------------------------------------
@@ -1099,7 +1121,6 @@ runOnStartup((runtime) => {
       return template
         .replace(/{name}/g, currentSpeaker.name || "")
         .replace(/{cargo}/g, currentSpeaker.cargo || "")
-        .replace(/{code_phrase}/g, currentSpeaker.code_phrase || "")
         .replace(/{weather}/g, currentSpeaker.weather || "")
         .replace(/{biome}/g, currentSpeaker.biome || "")
         .replace(/{route_start}/g, currentSpeaker.route?.start || "")
@@ -1166,13 +1187,10 @@ runOnStartup((runtime) => {
         const l1 = document.createElement("div");
         l1.textContent = `${pos + 1}. ${p.name} (${p.frequency || "??"} МГц) - ${p.cargo}`;
         l1.style.color = "#84e6a6";
-        const l2 = document.createElement("div");
-        l2.textContent = `   Кодовое слово: ${p.code_phrase || "??"}`;
-        l2.style.color = "#aaaaaa";
         const l3 = document.createElement("div");
         l3.textContent = `Маршрут: ${p.route?.start || "??"} → ${p.route?.end || "??"}`;
         l3.style.color = "#aaaaaa";
-        info.append(l1, l2, l3);
+        info.append(l1, l3);
 
         const button = document.createElement("button");
         button.type = "button";
@@ -1312,14 +1330,24 @@ runOnStartup((runtime) => {
     // ------------------------------------------------------------------------
     // Вопросы абоненту и переход между вызовами
     // ------------------------------------------------------------------------
-    const questions = (
-      Array.isArray(config.questions) && config.questions.length
-        ? config.questions
-        : ["Кодовая фраза?", "Груз?", "Погода?", "Местность?"]
-    ).slice(0, questionItems.length);
-    const questionsAsked = questions.map(
-      (_, i) => restoredSave?.questionsAsked?.[i] === true,
-    );
+    // Фиксированный список: старый tik.json не может вернуть кодовую фразу.
+    const questions = [
+      "Какой груз вы доставляете?",
+      "Какие погодные условия в вашем районе?",
+      "В какой местности вы сейчас находитесь?",
+    ].slice(0, questionItems.length);
+    const questionsAsked = questions.map((_, i) => {
+      // В прежней версии индекс 0 принадлежал кодовой фразе.
+      const oldIndex = restoredSave?.questionVersion === 2 ? i : i + 1;
+      return restoredSave?.questionsAsked?.[oldIndex] === true;
+    });
+
+    // Старые сохранения хранили номера строк чек-листа, в том числе кодовую фразу.
+    // Восстанавливаем лишь ошибки реально прозвучавших, оставшихся в игре реплик.
+    if (savedCat?.version !== 2 && catState === 1 && radioPhase === "connected" && !decisionPending) {
+      exposeCatMistakes(["name", "frequency", "route"]);
+      exposeCatMistakes(QUESTION_CATEGORIES.filter((_, i) => questionsAsked[i]));
+    }
     let hoveredQuestion = -1;
 
     questionItems.forEach((item) => {
@@ -1359,17 +1387,14 @@ runOnStartup((runtime) => {
     }
 
     function askQuestion(i) {
-      if (i < 0 || questionsAsked[i] || varManager.instVars.Energy <= 0) return;
+      if (i < 0 || i >= questions.length || questionsAsked[i] || varManager.instVars.Energy <= 0) return;
 
       if (!radioClickAllowed()) return;
-      if (catState === 1 && !catHissed && catExposed.size > 0) {
-        catState = 2; catHissed = true;
-        const token = ++catSoundToken;
+      if (catState === 1 && catExposed.size > 0) {
+        catState = 2;
         updateCatUI();
-        playSound(rnd(["catAngry1", "catAngry2"]), 0.8, () => {
-          if (token !== catSoundToken || catState !== 2) return;
-          catState = 1; updateCatUI(); void saveCheckpoint("action");
-        });
+        // Звук воспроизводится один раз; кадр шипения остаётся до конца диалога.
+        playSound(rnd(["catAngry1", "catAngry2"]), 0.8);
         showSaveNotice("Кошка зашипела!", true);
       }
       varManager.instVars.Energy -= 1;
@@ -1916,7 +1941,7 @@ runOnStartup((runtime) => {
         savedDomVisibility.set(b, b.isVisible);
         b.isVisible = false;
       });
-      if (catFace) catFace.isVisible = false;
+      updateCatUI();
       centerPartsOnScreen(shopParts);
       shopParts.forEach((p) => {
         p.isVisible = true;
@@ -1988,7 +2013,7 @@ runOnStartup((runtime) => {
         savedDomVisibility.set(b, b.isVisible);
         b.isVisible = false;
       });
-      if (catFace) catFace.isVisible = false;
+      updateCatUI();
       centerPartsOnScreen(parts);
       parts.forEach((p) => {
         p.isVisible = true;
@@ -2082,7 +2107,7 @@ runOnStartup((runtime) => {
         showSaveNotice("Монета: энергия полностью восстановлена");
         await saveCheckpoint("action"); coinBusy = false; return;
       }
-      isGameOver = true; clearTimeout(handshakeTimer); clearTimeout(nextCallTimer); ++catSoundToken;
+      isGameOver = true; clearTimeout(handshakeTimer); clearTimeout(nextCallTimer);
       try { await storageOperation(deleteCheckpoint); }
       catch(e) { console.error(e); showSaveNotice("Не удалось удалить сохранение",true); }
       loadForNextGame = null;
@@ -2115,7 +2140,7 @@ runOnStartup((runtime) => {
     setVisible(hintParts, false);
     setVisible(endParts, false);
     setVisible(shopParts, false);
-    if (catFace) catFace.isVisible = true;
+    updateCatUI();
 
     if (hintButton)
       hintButton.addEventListener("click", () => {
@@ -2156,9 +2181,7 @@ runOnStartup((runtime) => {
     function handleDecision() {
       if (decisionPending) return;
       decisionPending = true;
-      if (catState > 0) catCooldownThrough = callNumber + 1;
-      catState = 0; ++catSoundToken;
-      catExposed.clear();
+      finishCatCall();
       updateCatUI();
       updateInventoryUI();
       void saveCheckpoint("action");
@@ -2361,9 +2384,10 @@ runOnStartup((runtime) => {
         useCatFoodButton.y = coffeeButton.y - 315;
         useCatFoodButton.width = coffeeButton.width;
         useCatFoodButton.height = coffeeButton.height;
-        useCatFoodButton.isVisible = varManager.instVars.CatFood > 0 && runtime.globalVars.roomSelect === 1 && !turning && !overlay && runtime.globalVars.shopOpen !== 1;
+        useCatFoodButton.isVisible = varManager.instVars.CatFood > 0 && runtime.globalVars.roomSelect === 1 && !turning && !overlay && !isGameOver && runtime.globalVars.shopOpen !== 1;
+        useCatFoodButton.isEnabled = canFeedCat();
       }
-      if (catFace && catState > 0) updateCatUI();
+      if (catFace) updateCatUI();
       if (listPanel?.isVisible) renderListChecks();
       if (energyText) energyText.isVisible = false;
       if (varManager.instVars.Energy !== lastDisplayedEnergy) updateEnergyUI();
@@ -2531,15 +2555,15 @@ runOnStartup((runtime) => {
     if (useCatFoodButton) {
       useCatFoodButton.addEventListener("click", () => {
         if (runtime.globalVars.roomSelect !== 1 || runtime.globalVars.isTransitioning === 1) return;
-        if (varManager.instVars.CatFood <= 0 || overlay || runtime.globalVars.shopOpen === 1 || isGameOver) return;
-        if (!decisionPending && !firstCallSoundPending && radioPhase !== "search") { showSaveNotice("Корм только между звонками", true); return; }
-        const target = decisionPending ? callNumber + 1 : callNumber;
-        if (target > 10 || target <= catCooldownThrough || catTargetCall === target) { showSaveNotice("Кошка недоступна", true); return; }
+        if (!canFeedCat()) return;
         varManager.instVars.CatFood -= 1;
-        catTargetCall = target;
+        catState = 1;
+        catTargetCall = 0;
+        catExposed.clear();
+        updateCatUI();
         playSound("catHappy");
         updateInventoryUI();
-        showSaveNotice("Кошка придёт со следующим звонком.");
+        showSaveNotice("Кошка накормлена.");
         void saveCheckpoint("action");
       });
     }
@@ -2663,20 +2687,39 @@ runOnStartup((runtime) => {
     // ------------------------------------------------------------------------
     // Механика кошки: найденные несоответствия, появление и реакция на ошибки
     // ------------------------------------------------------------------------
-    // Строки существующего чек-листа: список, данные, погода, фон, голос.
+    function canFeedCat() {
+      const target = decisionPending ? callNumber + 1 : callNumber;
+      return varManager.instVars.CatFood > 0 && !isGameOver && !overlay &&
+        runtime.globalVars.shopOpen !== 1 && runtime.globalVars.isTransitioning !== 1 &&
+        (decisionPending || firstCallSoundPending || radioPhase === "search") &&
+        target <= 10 && target > catCooldownThrough && catState === 0 && catTargetCall !== target;
+    }
     function exposeCatMistakes(fields) {
       if (catState !== 1 || !currentPerson?.isEcho) return;
-      const rows = { name: 0, frequency: 0, cargo: 2, route: 1, code_phrase: 0, weather: 3, biome: 4, wind: 4 };
       for (const field of fields) {
-        if (currentPerson.mistakes?.includes(field) && rows[field] !== undefined) catExposed.add(rows[field]);
+        if (currentPerson.mistakes?.includes(field)) catExposed.add(field);
       }
     }
     function beginCatCall() {
-      catState = catTargetCall === callNumber ? 1 : 0;
-      catHissed = false; ++catSoundToken;
+      if (catState === 0 && catTargetCall === callNumber && callNumber > catCooldownThrough) {
+        catState = 1;
+        catTargetCall = 0;
+      }
       catExposed.clear();
-      if (catState) exposeCatMistakes(["name", "frequency", "route"]);
+      if (catState === 1) exposeCatMistakes(["name", "frequency", "route"]);
       updateCatUI();
+    }
+    function finishCatCall() {
+      if (catState === 2) {
+        // Перезарядка включает весь следующий звонок, даже если его сразу отклонить.
+        catState = 0;
+        catTargetCall = 0;
+        catCooldownThrough = callNumber + 1;
+      } else if (callNumber >= catCooldownThrough) {
+        catCooldownThrough = 0;
+      }
+      // Спокойная кошка не уходит: следующий звонок не требует нового корма.
+      catExposed.clear();
     }
     function setListMark(index, mark) {
       playWriteList();
@@ -2723,6 +2766,7 @@ runOnStartup((runtime) => {
           tab: dialogTab === "questions" ? "radio" : dialogTab,
           device: currentDevice,
         },
+        questionVersion: 2,
         questionsAsked: questionsAsked.map(Boolean),
         devicesUsed: devicesUsed.slice(),
         chatHistory: radioPhase === "handshake"
@@ -2745,7 +2789,7 @@ runOnStartup((runtime) => {
         betweenCalls: decisionPending,
         firstCallPending: firstCallSoundPending,
         radio: { tuned, phase: radioPhase === "handshake" ? "connected" : radioPhase },
-        cat: { targetCall: catTargetCall, cooldownThrough: catCooldownThrough, state: catState === 2 ? 1 : catState, hissed: catHissed, exposed: [...catExposed] },
+        cat: { version: 2, targetCall: catTargetCall, cooldownThrough: catCooldownThrough, state: catState, exposed: [...catExposed] },
       };
     }
 
@@ -3022,7 +3066,7 @@ runOnStartup((runtime) => {
       clearTimeout(creditsFlashTimer);
       clearTimeout(messageTimer);
       clearTimeout(nextCallTimer);
-      clearTimeout(handshakeTimer); ++catSoundToken;
+      clearTimeout(handshakeTimer);
       if (globalThis.sideEcho?.onNewCall) delete globalThis.sideEcho;
     };
   });
