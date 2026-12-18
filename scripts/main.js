@@ -1493,8 +1493,7 @@ runOnStartup((runtime) => {
         currentPerson = shiftPersons[personIndex];
         currentSpeaker = getSpeaker(currentPerson);
 
-        // Переключаем радиоприёмник на частоту следующего звонка
-        tuned = Math.round((currentSpeaker.frequency - 0.1) * 10);
+        // Частота не меняется: следующий сигнал игрок ищет с текущего значения.
         if (currentPerson.isEcho) varManager.instVars.EchoTalks += 1;
       }
 
@@ -2890,7 +2889,11 @@ runOnStartup((runtime) => {
       return lx >= left && lx <= right && ly >= top && ly <= bottom;
     }
 
-    // Удержание частоты: одиночный шаг сразу, затем ускоренный перебор.
+    // Один шаг меняет частоту на 0.1 МГц. Интервал 10 мс даёт прохождение
+    // всего диапазона 0.1–200.0 примерно за 20 секунд с учётом задержки 250 мс.
+    const RADIO_HOLD_INITIAL_DELAY_MS = 250;
+    const RADIO_HOLD_STEP_MS = 10;
+    const RADIO_HOLD_MAX_STEPS_PER_TICK = 6;
     let radioHold = null;
     function canTuneHeldRadio() {
       return !isGameOver && !firstCallSoundPending && !decisionPending &&
@@ -2910,21 +2913,28 @@ runOnStartup((runtime) => {
       tuneRadio(delta);
       if (tuned === previousTuned || !canTuneHeldRadio()) return;
       const now = performance.now();
-      radioHold = { id: e.pointerId, delta, button, started: now, next: now + 250, dirty: false };
+      radioHold = { id: e.pointerId, delta, button, next: now + RADIO_HOLD_INITIAL_DELAY_MS, dirty: false };
     }
     function updateRadioHold() {
       if (!radioHold) return;
       if (!canTuneHeldRadio() || !radioHold.button.isVisible) { stopRadioHold(); return; }
       const now = performance.now();
       if (now < radioHold.next) return;
-      const elapsed = now - radioHold.started;
-      radioHold.next = now + (elapsed < 1000 ? 80 : elapsed < 2000 ? 40 : 20);
-      const previousTuned = tuned;
-      // Не перескакиваем частоты: каждый шаг проверяет наличие сигнала.
-      tuneRadio(radioHold.delta, false);
-      if (tuned === previousTuned) { stopRadioHold(); return; }
-      radioHold.dirty = true;
-      if (!canTuneHeldRadio()) stopRadioHold();
+
+      // Накапливаем шаги по времени, а не полагаемся на частоту кадров.
+      // Каждый отдельный шаг проверяет сигнал и границы диапазона.
+      let steps = 0;
+      while (radioHold && now >= radioHold.next && steps < RADIO_HOLD_MAX_STEPS_PER_TICK) {
+        const previousTuned = tuned;
+        tuneRadio(radioHold.delta, false);
+        if (tuned === previousTuned) { stopRadioHold(); return; }
+        radioHold.dirty = true;
+        radioHold.next += RADIO_HOLD_STEP_MS;
+        steps++;
+        if (!canTuneHeldRadio()) { stopRadioHold(); return; }
+      }
+      // После редкого долгого кадра не прокручиваем большой накопленный долг.
+      if (radioHold && now >= radioHold.next) radioHold.next = now + RADIO_HOLD_STEP_MS;
     }
     function radioHoldMove(e) {
       if (!radioHold || e.pointerId !== radioHold.id) return;
