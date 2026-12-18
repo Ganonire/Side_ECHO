@@ -1,0 +1,209 @@
+{
+  "version": 1,
+  "sound_events": [
+    {
+      "id": "metal_creak",
+      "name": "скрип металла",
+      "category": "metal",
+      "description": "Металлические конструкции скрипят под нагрузкой.",
+      "weather_sensitivity": {
+        "wind": 0.7,
+        "rain": 0.2
+      },
+      "audibility": 0.8,
+      "analyzer_group": "background"
+    },
+    {
+      "id": "river_noise",
+      "name": "шум реки",
+      "category": "water",
+      "description": "Ровный шум текущей воды.",
+      "weather_sensitivity": {
+        "wind": 0.1,
+        "rain": 0.2
+      },
+      "audibility": 0.9,
+      "analyzer_group": "background"
+    },
+    {
+      "id": "wind_howl",
+      "name": "вой ветра",
+      "category": "wind",
+      "description": "Порывы ветра проходят через открытые конструкции.",
+      "weather_sensitivity": {
+        "wind": 1.0,
+        "rain": 0.1
+      },
+      "audibility": 0.8,
+      "analyzer_group": "wind"
+    },
+    {
+      "id": "rockfall",
+      "name": "падающие камни",
+      "category": "rock",
+      "description": "Камни осыпаются по склону или стене.",
+      "weather_sensitivity": {
+        "wind": 0.1,
+        "rain": 0.5
+      },
+      "audibility": 0.7,
+      "analyzer_group": "background"
+    },
+    {
+      "id": "water_drip",
+      "name": "капли воды",
+      "category": "water",
+      "description": "Отдельные капли падают на металлическую или каменную поверхность.",
+      "weather_sensitivity": {
+        "wind": 0.0,
+        "rain": 0.4
+      },
+      "audibility": 0.8,
+      "analyzer_group": "precipitation"
+    },
+    {
+      "id": "tunnel_echo",
+      "name": "эхо в тоннеле",
+      "category": "echo",
+      "description": "Звук отражается от стен тоннеля.",
+      "weather_sensitivity": {
+        "wind": 0.0,
+        "rain": 0.0
+      },
+      "audibility": 0.9,
+      "analyzer_group": "background"
+    },
+    {
+      "id": "mosquitoes",
+      "name": "комары",
+      "category": "insects",
+      "description": "Характерный писк насекомых над болотистой местностью.",
+      "weather_sensitivity": {
+        "wind": -0.5,
+        "rain": -0.4
+      },
+      "audibility": 0.6,
+      "analyzer_group": "background"
+    },
+    {
+      "id": "crickets",
+      "name": "сверчки",
+      "category": "insects",
+      "description": "Сверчки стрекочут в высокой траве.",
+      "weather_sensitivity": {
+        "wind": -0.2,
+        "rain": -0.5
+      },
+      "audibility": 0.7,
+      "analyzer_group": "background"
+    },
+    {
+      "id": "wire_hum",
+      "name": "гул проводов",
+      "category": "electricity",
+      "description": "Провода гудят и натягиваются на ветру.",
+      "weather_sensitivity": {
+        "wind": 0.8,
+        "rain": 0.1
+      },
+      "audibility": 0.8,
+      "analyzer_group": "background"
+    },
+    {
+      "id": "gate_clang",
+      "name": "лязг ворот",
+      "category": "metal",
+      "description": "Металлические ворота ударяются о крепления.",
+      "weather_sensitivity": {
+        "wind": 0.6,
+        "rain": 0.1
+      },
+      "audibility": 0.8,
+      "analyzer_group": "background"
+    },
+    {
+      "id": "generator",
+      "name": "гул генераторов",
+      "category": "machinery",
+      "description": "Работающие генераторы создают низкочастотный гул.",
+      "weather_sensitivity": {
+        "wind": 0.0,
+        "rain": -0.1
+      },
+      "audibility": 1.0,
+      "analyzer_group": "engine"
+    },
+    {
+      "id": "rats",
+      "name": "шорох крыс",
+      "category": "animals",
+      "description": "Мелкие животные шуршат среди мусора.",
+      "weather_sensitivity": {
+        "wind": 0.0,
+        "rain": -0.2
+      },
+      "audibility": 0.5,
+      "analyzer_group": "background"
+    },
+    {
+      "id": "rail_ring",
+      "name": "звон рельс",
+      "category": "metal",
+      "description": "Металл отзывается протяжным звоном.",
+      "weather_sensitivity": {
+        "wind": 0.2,
+        "rain": 0.1
+      },
+      "audibility": 0.8,
+      "analyzer_group": "background"
+    },
+    {
+      "id": "gas_hiss",
+      "name": "шипение газа",
+      "category": "chemical",
+      "description": "Газ выходит через повреждённое соединение.",
+      "weather_sensitivity": {
+        "wind": 0.5,
+        "rain": 0.0
+      },
+      "audibility": 0.8,
+      "analyzer_group": "background"
+    },
+    {
+      "id": "dry_trees",
+      "name": "скрип сухих деревьев",
+      "category": "wood",
+      "description": "Сухие стволы и ветви трутся друг о друга.",
+      "weather_sensitivity": {
+        "wind": 0.9,
+        "rain": 0.1
+      },
+      "audibility": 0.8,
+      "analyzer_group": "background"
+    },
+    {
+      "id": "footsteps_echo",
+      "name": "эхо шагов",
+      "category": "human",
+      "description": "Шаги отражаются от окружающих поверхностей.",
+      "weather_sensitivity": {
+        "wind": -0.1,
+        "rain": -0.1
+      },
+      "audibility": 0.7,
+      "analyzer_group": "background"
+    },
+    {
+      "id": "rain_patters",
+      "name": "стук дождевых капель",
+      "category": "weather",
+      "description": "Дождевые капли стучат по поверхности и конструкциям.",
+      "weather_sensitivity": {
+        "rain": 1.0,
+        "wind": 0.15
+      },
+      "audibility": 0.9,
+      "analyzer_group": "precipitation"
+    }
+  ]
+}

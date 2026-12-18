@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "templates": [
+    {
+      "id": "cargo_01",
+      "text": "Везу {cargo_accusative}."
+    },
+    {
+      "id": "cargo_02",
+      "text": "Мой груз - {cargo_nominative}."
+    },
+    {
+      "id": "cargo_03",
+      "text": "Доставляю {cargo_accusative} на точку."
+    },
+    {
+      "id": "cargo_04",
+      "text": "Транспортирую {cargo_accusative} по маршруту."
+    },
+    {
+      "id": "cargo_06",
+      "text": "Везу {cargo_accusative} в целости и сохранности."
+    }
+  ]
+}

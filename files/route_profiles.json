@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "route_rules": {
+    "points_per_route": 2,
+    "first_point_role": "start",
+    "second_point_role": "end",
+    "intermediate_points_allowed": false
+  },
+  "routes": [
+    {
+      "id": "r_old_bridge_quarry",
+      "start": "old_bridge",
+      "end": "quarry"
+    },
+    {
+      "id": "r_old_bridge_tunnel",
+      "start": "old_bridge",
+      "end": "tunnel"
+    },
+    {
+      "id": "r_quarry_tunnel",
+      "start": "quarry",
+      "end": "tunnel"
+    },
+    {
+      "id": "r_sector2_control",
+      "start": "sector_2",
+      "end": "control_post"
+    },
+    {
+      "id": "r_old_bridge_cps",
+      "start": "old_bridge",
+      "end": "cps"
+    },
+    {
+      "id": "r_cps_tunnel",
+      "start": "cps",
+      "end": "tunnel"
+    },
+    {
+      "id": "r_cps_control",
+      "start": "cps",
+      "end": "control_post"
+    },
+    {
+      "id": "r_cps_mayak",
+      "start": "cps",
+      "end": "radio_mayak"
+    },
+    {
+      "id": "r_control_sector4",
+      "start": "control_post",
+      "end": "sector_4"
+    },
+    {
+      "id": "r_mayak_sector4",
+      "start": "radio_mayak",
+      "end": "sector_4"
+    },
+    {
+      "id": "r_mayak_control",
+      "start": "radio_mayak",
+      "end": "control_post"
+    },
+    {
+      "id": "r_mayak_sector3",
+      "start": "radio_mayak",
+      "end": "sector_3"
+    },
+    {
+      "id": "r_sector3_tunnel",
+      "start": "sector_3",
+      "end": "tunnel"
+    }
+  ]
+}

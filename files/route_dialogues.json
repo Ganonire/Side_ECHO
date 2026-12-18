@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "templates": [
+    {
+      "id": "route_01",
+      "text": "Приём, на связи {callsign}. Маршрут начинается в районе «{start_location}» и заканчивается в районе «{end_location}»."
+    },
+    {
+      "id": "route_02",
+      "text": "{callsign} в эфире. Мой маршрут: начальная точка — «{start_location}», конечная точка — «{end_location}»."
+    },
+    {
+      "id": "route_03",
+      "text": "На связи {callsign}. Я вышел из «{start_location_genitive}» и направляюсь к «{end_location_dative}»."
+    },
+    {
+      "id": "route_04",
+      "text": "Говорит {callsign}. Вышел из точки «{start_location}». Следую в точку «{end_location}» без остановок."
+    },
+    {
+      "id": "route_05",
+      "text": "Приём-приём, это {callsign}. Покинул «{start_location_genitive}», держу курс на «{end_location_dative}»."
+    },
+    {
+      "id": "route_06",
+      "text": "{callsign} вышел на связь. Следую по маршруту «{start_location}» - «{end_location}»."
+    },
+    {
+      "id": "route_07",
+      "text": "Маяк, приём. Это {callsign}. Текущий маршрут пролегает от «{start_location_genitive}» к «{end_location_dative}». На пути тихо."
+    },
+    {
+      "id": "route_08",
+      "text": "В эфире {callsign}. Двигаюсь к точке «{end_location_dative}» по старому маршруту. Стартовал в «{start_location}»."
+    }
+  ]
+}

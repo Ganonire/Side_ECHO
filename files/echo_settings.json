@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "calls_per_shift": {
+    "minimum": 1,
+    "maximum": 5
+  },
+  "placement": {
+    "choose_unique_signal_positions": true,
+    "positions_are_signal_numbers": true
+  },
+  "error_rules": {
+    "minimum_incorrect_parameters_per_echo_call": 2,
+    "force_wrong_value_to_differ_from_fax": true,
+    "sound_claim_may_be_correct_or_wrong": true
+  },
+  "checkable_parameters": [
+    "frequency_mhz",
+    "arrival_weather_claim_id",
+    "cargo_id",
+    "start_location_id",
+    "end_location_id",
+    "sound_claims"
+  ],
+  "route_error_rule": "Маршрут считается неверным, если неверна начальная или конечная точка.",
+  "weather_rule": "Эхо может назвать неверную погоду у города прибытия; игрок сравнивает заявление с показанием метеорологического радиолокатора.",
+  "error_types": [
+    "replace_frequency",
+    "replace_arrival_weather",
+    "replace_cargo",
+    "replace_start_location",
+    "replace_end_location",
+    "alter_sound_claims"
+  ],
+  "selection": {
+    "choose_error_types_randomly": true,
+    "do_not_count_unchanged_values_as_errors": true,
+    "minimum_errors_must_be_applied": true
+  },
+  "frequency_rule": "Частота принятого сигнала сравнивается с ожидаемой частотой соответствующего курьера в факсе."
+}

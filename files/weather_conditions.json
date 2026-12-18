@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "weather_conditions": [
+    {
+      "id": "calm",
+      "name": "Штиль",
+      "sound_modifiers": {
+        "wind": 0.2,
+        "rain": 0.0,
+        "thunder": 0.0,
+        "ambient": 1.0
+      }
+    },
+    {
+      "id": "windy",
+      "name": "Сильный ветер",
+      "sound_modifiers": {
+        "wind": 1.0,
+        "rain": 0.0,
+        "thunder": 0.0,
+        "ambient": 0.8
+      }
+    },
+    {
+      "id": "rain",
+      "name": "Дождь",
+      "sound_modifiers": {
+        "wind": 0.7,
+        "rain": 1.0,
+        "thunder": 0.1,
+        "ambient": 0.7
+      }
+    },
+    {
+      "id": "storm",
+      "name": "Гроза",
+      "sound_modifiers": {
+        "wind": 1.0,
+        "rain": 1.0,
+        "thunder": 1.0,
+        "ambient": 0.5
+      }
+    },
+    {
+      "id": "fog",
+      "name": "Туман",
+      "sound_modifiers": {
+        "wind": 0.4,
+        "rain": 0.0,
+        "thunder": 0.0,
+        "ambient": 0.6
+      }
+    }
+  ],
+  "note": "Для каждой точки маршрута генерируется погода, влияющая на звуковую обстановку. Погода конечной точки дополнительно выводится как показание метеорологического радиолокатора у города прибытия."
+}

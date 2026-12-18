@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "cargo": [
+    {
+      "id": "food",
+      "name": "продовольствие",
+      "gender": "neuter",
+      "forms": {
+        "nominative": "продовольствие",
+        "genitive": "продовольствия",
+        "accusative": "продовольствие",
+        "instrumental": "продовольствием"
+      },
+      "compatible_verbs": [
+        "везу",
+        "доставляю",
+        "перевожу"
+      ]
+    },
+    {
+      "id": "medicine",
+      "name": "медикаменты",
+      "gender": "plural",
+      "forms": {
+        "nominative": "медикаменты",
+        "genitive": "медикаментов",
+        "accusative": "медикаменты",
+        "instrumental": "медикаментами"
+      },
+      "compatible_verbs": [
+        "везу",
+        "доставляю",
+        "перевожу"
+      ]
+    },
+    {
+      "id": "fuel",
+      "name": "топливо",
+      "gender": "neuter",
+      "forms": {
+        "nominative": "топливо",
+        "genitive": "топлива",
+        "accusative": "топливо",
+        "instrumental": "топливом"
+      },
+      "compatible_verbs": [
+        "везу",
+        "доставляю",
+        "перевожу"
+      ]
+    },
+    {
+      "id": "batteries",
+      "name": "аккумуляторы",
+      "gender": "masculine_plural",
+      "forms": {
+        "nominative": "аккумуляторы",
+        "genitive": "аккумуляторов",
+        "accusative": "аккумуляторы",
+        "instrumental": "аккумуляторами"
+      },
+      "compatible_verbs": [
+        "везу",
+        "доставляю",
+        "перевожу"
+      ]
+    },
+    {
+      "id": "water",
+      "name": "питьевая вода",
+      "gender": "feminine",
+      "forms": {
+        "nominative": "питьевая вода",
+        "genitive": "питьевой воды",
+        "accusative": "питьевую воду",
+        "instrumental": "питьевой водой"
+      },
+      "compatible_verbs": [
+        "везу",
+        "доставляю",
+        "перевожу"
+      ]
+    }
+  ]
+}

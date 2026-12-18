@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "language": "ru",
+  "generation_order": [
+    "greeting",
+    "arrival_weather_statement",
+    "cargo",
+    "route",
+    "sound_statement"
+  ],
+  "sound_statement": {
+    "enabled": true,
+    "mandatory": false,
+    "uses_caller_claims_not_analyzer_result": true
+  },
+  "analyzer": {
+    "dialogue_generator_must_not_read_analyzer_output": true
+  },
+  "morphology": {
+    "use_prepared_grammatical_forms": true,
+    "auto_inflect_russian_words": false
+  },
+  "variation": {
+    "avoid_immediate_template_repetition": true,
+    "randomize_optional_lines": true
+  },
+  "arrival_weather_statement": {
+    "enabled": true,
+    "source": "arrival_weather_claim_id",
+    "must_not_read_meteorological_radar_output": true
+  },
+  "reaction_rules": {
+    "courier_reactions_source": "phrases/reactions.json",
+    "echo_reactions_source": "phrases/echo_dialogues.json",
+    "show_only_after_player_decision": true
+  },
+  "analyzers": {
+    "noise": [
+      "precipitation",
+      "wind",
+      "engine",
+      "background"
+    ],
+    "voice": {
+      "sentences_per_analysis": 1,
+      "observations_per_result": 1
+    }
+  }
+}

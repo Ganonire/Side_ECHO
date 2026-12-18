@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "templates": [
+    {
+      "id": "weather_01",
+      "text": "У города прибытия сейчас {arrival_weather}."
+    },
+    {
+      "id": "weather_02",
+      "text": "В районе пункта назначения сейчас {arrival_weather}."
+    },
+    {
+      "id": "weather_03",
+      "text": "У точки прибытия наблюдается {arrival_weather}."
+    },
+    {
+      "id": "weather_04",
+      "text": "Вокруг наблюдается {arrival_weather}."
+    },
+    {
+      "id": "weather_05",
+      "text": "Сейчас на маршруте {arrival_weather}."
+    },
+    {
+      "id": "weather_06",
+      "text": "У зоны прибытия сейчас {arrival_weather}."
+    },
+    {
+      "id": "weather_07",
+      "text": "Докладываю: сейчас {arrival_weather}."
+    }
+  ],
+  "note": "Слова абонента; игрок сверяет их с показанием метеорологического радиолокатора."
+}

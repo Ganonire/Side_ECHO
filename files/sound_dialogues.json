@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "templates": [
+    {
+      "id": "sound_01",
+      "text": "По дороге слышу {sound_list}."
+    },
+    {
+      "id": "sound_02",
+      "text": "На фоне {sound_list}."
+    },
+    {
+      "id": "sound_03",
+      "text": "Вокруг различаю {sound_list}."
+    },
+    {
+      "id": "sound_04",
+      "text": "Слышу {sound_list}."
+    },
+    {
+      "id": "sound_05",
+      "text": "Поблизости различаю {sound_list}."
+    },
+    {
+      "id": "sound_06",
+      "text": "По сторонам слышно {sound_list}."
+    },
+    {
+      "id": "sound_07",
+      "text": "Вокруг слышно {sound_list}."
+    },
+    {
+      "id": "sound_08",
+      "text": "Вдалеке слышу {sound_list}."
+    }
+  ],
+  "note": "These are caller statements. They are not generated from the analyzer output."
+}

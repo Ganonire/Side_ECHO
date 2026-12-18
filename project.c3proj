@@ -592,6 +592,158 @@
 					"file-info": {
 						"purpose": "none"
 					}
+				},
+				{
+					"name": "cargo.json",
+					"type": "application/json",
+					"sid": 455529430738701,
+					"file-info": {
+						"purpose": "none"
+					}
+				},
+				{
+					"name": "cargo_dialogues.json",
+					"type": "application/json",
+					"sid": 329783532103625,
+					"file-info": {
+						"purpose": "none"
+					}
+				},
+				{
+					"name": "dialogue_settings.json",
+					"type": "application/json",
+					"sid": 327319327955454,
+					"file-info": {
+						"purpose": "none"
+					}
+				},
+				{
+					"name": "echo_dialogues.json",
+					"type": "application/json",
+					"sid": 822212771998913,
+					"file-info": {
+						"purpose": "none"
+					}
+				},
+				{
+					"name": "echo_settings.json",
+					"type": "application/json",
+					"sid": 895036806118105,
+					"file-info": {
+						"purpose": "none"
+					}
+				},
+				{
+					"name": "generation.json",
+					"type": "application/json",
+					"sid": 720493251546422,
+					"file-info": {
+						"purpose": "none"
+					}
+				},
+				{
+					"name": "greetings.json",
+					"type": "application/json",
+					"sid": 931947756181248,
+					"file-info": {
+						"purpose": "none"
+					}
+				},
+				{
+					"name": "location_profiles.json",
+					"type": "application/json",
+					"sid": 151251003919236,
+					"file-info": {
+						"purpose": "none"
+					}
+				},
+				{
+					"name": "locations.json",
+					"type": "application/json",
+					"sid": 951327096073005,
+					"file-info": {
+						"purpose": "none"
+					}
+				},
+				{
+					"name": "names.json",
+					"type": "application/json",
+					"sid": 772483884605544,
+					"file-info": {
+						"purpose": "none"
+					}
+				},
+				{
+					"name": "reactions.json",
+					"type": "application/json",
+					"sid": 614131325847581,
+					"file-info": {
+						"purpose": "none"
+					}
+				},
+				{
+					"name": "route_dialogues.json",
+					"type": "application/json",
+					"sid": 340640026193749,
+					"file-info": {
+						"purpose": "none"
+					}
+				},
+				{
+					"name": "route_profiles.json",
+					"type": "application/json",
+					"sid": 309980217472950,
+					"file-info": {
+						"purpose": "none"
+					}
+				},
+				{
+					"name": "sound_dialogues.json",
+					"type": "application/json",
+					"sid": 143880142483729,
+					"file-info": {
+						"purpose": "none"
+					}
+				},
+				{
+					"name": "sound_events.json",
+					"type": "application/json",
+					"sid": 484683018379164,
+					"file-info": {
+						"purpose": "none"
+					}
+				},
+				{
+					"name": "voice_analysis.json",
+					"type": "application/json",
+					"sid": 919014168166389,
+					"file-info": {
+						"purpose": "none"
+					}
+				},
+				{
+					"name": "weather_conditions.json",
+					"type": "application/json",
+					"sid": 811859087693592,
+					"file-info": {
+						"purpose": "none"
+					}
+				},
+				{
+					"name": "weather_dialogues.json",
+					"type": "application/json",
+					"sid": 234941644068062,
+					"file-info": {
+						"purpose": "none"
+					}
+				},
+				{
+					"name": "weather_sound_profiles.json",
+					"type": "application/json",
+					"sid": 620726868423972,
+					"file-info": {
+						"purpose": "none"
+					}
 				}
 			],
 			"subfolders": []

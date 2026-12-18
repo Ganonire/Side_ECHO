@@ -1,0 +1,131 @@
+{
+  "version": 1,
+  "locations": [
+    {
+      "id": "old_bridge",
+      "name": "Старый мост",
+      "terrain": [
+        "river",
+        "bridge"
+      ],
+      "forms": {
+        "nominative": "Старый мост",
+        "genitive": "Старого моста",
+        "prepositional": "на Старом мосту",
+        "dative": "Старому мосту"
+      }
+    },
+    {
+      "id": "quarry",
+      "name": "Карьер",
+      "terrain": [
+        "quarry",
+        "rock"
+      ],
+      "forms": {
+        "nominative": "Карьер",
+        "genitive": "Карьера",
+        "prepositional": "в Карьере",
+        "dative": "Карьеру"
+      }
+    },
+    {
+      "id": "tunnel",
+      "name": "Тоннель",
+      "terrain": [
+        "underground",
+        "rock"
+      ],
+      "forms": {
+        "nominative": "Тоннель",
+        "genitive": "Тоннеля",
+        "prepositional": "в Тоннеле",
+        "dative": "Тоннелю"
+      }
+    },
+    {
+      "id": "sector_2",
+      "name": "Сектор 2",
+      "terrain": [
+        "industrial",
+        "water"
+      ],
+      "forms": {
+        "nominative": "Сектор 2",
+        "genitive": "Сектора 2",
+        "prepositional": "в Секторе 2",
+        "dative": "Сектору 2"
+      }
+    },
+    {
+      "id": "control_post",
+      "name": "Контрольный пост",
+      "terrain": [
+        "military",
+        "swamp"
+      ],
+      "forms": {
+        "nominative": "Контрольный пост",
+        "genitive": "Контрольного поста",
+        "prepositional": "на Контрольном посту",
+        "dative": "Контрольному посту"
+      }
+    },
+    {
+      "id": "cps",
+      "name": "ЦПС",
+      "terrain": [
+        "industrial",
+        "communications"
+      ],
+      "forms": {
+        "nominative": "ЦПС",
+        "genitive": "ЦПС",
+        "prepositional": "на ЦПС",
+        "dative": "ЦПС"
+      }
+    },
+    {
+      "id": "radio_mayak",
+      "name": "Радиоузел «Маяк»",
+      "terrain": [
+        "communications",
+        "industrial"
+      ],
+      "forms": {
+        "nominative": "Радиоузел «Маяк»",
+        "genitive": "Радиоузла «Маяк»",
+        "prepositional": "на Радиоузле «Маяк»",
+        "dative": "Радиоузлу «Маяк»"
+      }
+    },
+    {
+      "id": "sector_4",
+      "name": "Сектор 4",
+      "terrain": [
+        "swamp",
+        "rock"
+      ],
+      "forms": {
+        "nominative": "Сектор 4",
+        "genitive": "Сектора 4",
+        "prepositional": "в Секторе 4",
+        "dative": "Сектору 4"
+      }
+    },
+    {
+      "id": "sector_3",
+      "name": "Сектор 3",
+      "terrain": [
+        "dead_forest",
+        "ruins"
+      ],
+      "forms": {
+        "nominative": "Сектор 3",
+        "genitive": "Сектора 3",
+        "prepositional": "в Секторе 3",
+        "dative": "Сектору 3"
+      }
+    }
+  ]
+}

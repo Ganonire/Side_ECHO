@@ -5,7 +5,7 @@
 
 import { noop, randomInt, rnd, setVisible } from "./utils.js";
 import { END_TEXT, END_FIELD_DEFS, HINT_MEMO_TEXT } from "./content.js";
-import { generateShiftPersons } from "./generator.js";
+import { generateShiftPersons, loadGeneratorData } from "./generator.js";
 import { createAudioManager } from "./audio.js";
 
 runOnStartup((runtime) => {
@@ -57,7 +57,8 @@ runOnStartup((runtime) => {
   const QUESTION_CATEGORIES = Object.freeze([
     "cargo",
     "weather",
-    "biome",
+    "route",
+    "sound",
   ]);
   const SAVE_REASONS = new Set([
     "purchase",
@@ -707,7 +708,10 @@ runOnStartup((runtime) => {
     const getOne = (name) => runtime.objects[name]?.getFirstInstance() ?? null;
     const getAll = (name) => runtime.objects[name]?.getAllInstances() ?? [];
 
-    const config = await loadGameConfig();
+    const [config, generatorData] = await Promise.all([
+      loadGameConfig(),
+      loadGeneratorData(runtime),
+    ]);
     const varManager = runtime.objects.varManager.getFirstInstance();
 
     // Новая игра получает стартовые значения; продолжение восстанавливает только
@@ -834,7 +838,7 @@ runOnStartup((runtime) => {
       ? 2 : savedCat?.state === 1 ? 1 : 0;
     if (catState === 0 && catTargetCall > catCooldownThrough && catTargetCall > 0) catState = 1;
     if (catState > 0) catTargetCall = 0; // корм уже был использован
-    const catExposed = new Set(savedCat?.version === 2 ? savedCat.exposed ?? [] : []);
+    const catExposed = new Set(savedCat?.version === 2 || savedCat?.version === 3 ? savedCat.exposed ?? [] : []);
     decisionPending = restoredSave?.betweenCalls === true;
 
     const devicesUsed = restoredSave?.devicesUsed || [false, false, false];
@@ -856,9 +860,7 @@ runOnStartup((runtime) => {
 
     let shiftPersons = restoredSave?.shiftPersons;
     if (!shiftPersons) {
-      const materials = config.materials || {};
-      const echoChance = config.settings?.echoChance ?? 0.35;
-      shiftPersons = generateShiftPersons(materials, 10, echoChance);
+      shiftPersons = generateShiftPersons(generatorData);
     }
 
     // Загружаем инвентарь и активные эффекты
@@ -1113,6 +1115,13 @@ runOnStartup((runtime) => {
       : null;
 
     function generatePhrase(categoryKey) {
+      // Новый генератор заранее закрепляет реплики за записью смены.
+      const prepared = currentPerson?.dialogue?.[categoryKey];
+      if (typeof prepared === "string" && prepared) return prepared;
+      if (categoryKey === "route") {
+        return `Следую из ${currentSpeaker.route?.start || "неизвестной точки"} в ${currentSpeaker.route?.end || "неизвестную точку"}.`;
+      }
+      if (categoryKey === "sound") return "Посторонних звуков не различаю.";
       if (!config.answers || !config.answers[categoryKey]) return "...";
       let pool = config.answers[categoryKey];
       if (!Array.isArray(pool) || pool.length === 0) return "...";
@@ -1190,7 +1199,13 @@ runOnStartup((runtime) => {
         const l3 = document.createElement("div");
         l3.textContent = `Маршрут: ${p.route?.start || "??"} → ${p.route?.end || "??"}`;
         l3.style.color = "#aaaaaa";
-        info.append(l1, l3);
+        const l4 = document.createElement("div");
+        l4.textContent = `Погода в пункте прибытия: ${p.fax?.arrivalWeather || p.weather || "??"}`;
+        l4.style.color = "#aaaaaa";
+        const l5 = document.createElement("div");
+        l5.textContent = `Ожидаемые звуки: ${p.fax?.expectedSounds?.join(", ") || "Не указаны"}`;
+        l5.style.color = "#aaaaaa";
+        info.append(l1, l3, l4, l5);
 
         const button = document.createElement("button");
         button.type = "button";
@@ -1330,21 +1345,24 @@ runOnStartup((runtime) => {
     // ------------------------------------------------------------------------
     // Вопросы абоненту и переход между вызовами
     // ------------------------------------------------------------------------
-    // Фиксированный список: старый tik.json не может вернуть кодовую фразу.
     const questions = [
       "Какой груз вы доставляете?",
-      "Какие погодные условия в вашем районе?",
-      "В какой местности вы сейчас находитесь?",
+      "Какая погода в пункте прибытия?",
+      "Какой у вас маршрут?",
+      "Какие звуки вы слышите?",
     ].slice(0, questionItems.length);
     const questionsAsked = questions.map((_, i) => {
-      // В прежней версии индекс 0 принадлежал кодовой фразе.
-      const oldIndex = restoredSave?.questionVersion === 2 ? i : i + 1;
-      return restoredSave?.questionsAsked?.[oldIndex] === true;
+      if (!restoredSave) return false;
+      if (restoredSave.questionVersion === 3) return restoredSave.questionsAsked?.[i] === true;
+      // Груз и погода сохраняются; старый вопрос о местности не становится маршрутом.
+      if (i > 1) return false;
+      const oldIndex = restoredSave.questionVersion === 2 ? i : i + 1;
+      return restoredSave.questionsAsked?.[oldIndex] === true;
     });
 
     // Старые сохранения хранили номера строк чек-листа, в том числе кодовую фразу.
     // Восстанавливаем лишь ошибки реально прозвучавших, оставшихся в игре реплик.
-    if (savedCat?.version !== 2 && catState === 1 && radioPhase === "connected" && !decisionPending) {
+    if (![2, 3].includes(savedCat?.version) && catState === 1 && radioPhase === "connected" && !decisionPending) {
       exposeCatMistakes(["name", "frequency", "route"]);
       exposeCatMistakes(QUESTION_CATEGORIES.filter((_, i) => questionsAsked[i]));
     }
@@ -1496,22 +1514,30 @@ runOnStartup((runtime) => {
       const analyzer = realPerson.analyzer || {};
 
       if (index === 0) {
-        let sounds = [];
-        if (analyzer.precipitation)
-          sounds.push(`Осадки: ${analyzer.precipitation}`);
-        if (analyzer.wind) sounds.push(`Ветер: ${analyzer.wind}`);
-        if (analyzer.engine) sounds.push(`Двигатель: ${analyzer.engine}`);
-        if (analyzer.other_sounds) sounds.push(`Фон: ${analyzer.other_sounds}`);
-        deviceText =
-          sounds.length > 0 ? sounds.join(".\n") : "Фоновый шум не распознан.";
+        if (realPerson.analyzerResult) {
+          const groups = [
+            ["Осадки", "precipitation"],
+            ["Ветер", "wind"],
+            ["Двигатель", "engine"],
+            ["Фон", "background"],
+          ];
+          deviceText = groups.map(([label, key]) => {
+            const sounds = realPerson.analyzerResult[key] || [];
+            return `${label}: ${sounds.join(", ") || "Не обнаружено"}`;
+          }).join("\n");
+        } else {
+          // Совместимость с уже сохранёнными записями прежнего генератора.
+          const sounds = [];
+          if (analyzer.precipitation) sounds.push(`Осадки: ${analyzer.precipitation}`);
+          if (analyzer.wind) sounds.push(`Ветер: ${analyzer.wind}`);
+          if (analyzer.engine) sounds.push(`Двигатель: ${analyzer.engine}`);
+          if (analyzer.other_sounds) sounds.push(`Фон: ${analyzer.other_sounds}`);
+          deviceText = sounds.length > 0 ? sounds.join(".\n") : "Фоновый шум не распознан.";
+        }
       } else if (index === 1) {
-        deviceText = realPerson.isEcho
-          ? generatePhrase("voice_analysis_echo")
-          : generatePhrase("voice_analysis_man");
+        deviceText = realPerson.voiceAnalysis || "Речь содержит отдельные изменения темпа и громкости.";
       } else if (index === 2) {
-        const realWeather = realPerson.weather
-          ? realPerson.weather.toLowerCase()
-          : "";
+        const realWeather = (realPerson.fax?.arrivalWeather || realPerson.weather || "").toLowerCase();
         deviceText = `Радар показывает: ${realWeather} в районе конечного пункта.`;
       }
 
@@ -2177,27 +2203,37 @@ runOnStartup((runtime) => {
         renderDialog();
       });
 
-    // Блокируем повторный выбор и сразу переводим игру к следующему вызову.
-    function handleDecision() {
+    // После решения сначала показываем заранее выбранную реакцию абонента.
+    function handleDecision(decision) {
       if (decisionPending) return;
       decisionPending = true;
       finishCatCall();
       updateCatUI();
       updateInventoryUI();
-      void saveCheckpoint("action");
-
       setRadioEmpty();
 
       try {
         runtime.callFunction("PlayStaticNoise");
       } catch (e) {}
 
+      const reaction = currentPerson?.reactions?.[decision] || "";
       chatHistory.length = 0;
+      if (reaction) chatHistory.push(formatCallerReply(reaction));
       deviceChatHistory.length = 0;
       dialogTab = "radio";
       renderDialog();
+      void saveCheckpoint("action");
       if (varManager.instVars.Energy <= 0) { handleEnergyDepleted(); return; }
-      startNextCall();
+
+      if (reaction) {
+        clearTimeout(nextCallTimer);
+        nextCallTimer = setTimeout(() => {
+          nextCallTimer = null;
+          startNextCall();
+        }, 2200);
+      } else {
+        startNextCall();
+      }
     }
 
     // Оба ошибочных решения применяют один и тот же штраф энергии.
@@ -2228,7 +2264,7 @@ runOnStartup((runtime) => {
         try {
           globalThis.sideEcho?.onDecision?.("transfer", callNumber);
         } catch (e) {}
-        handleDecision();
+        handleDecision("transfer");
       });
 
     if (declineButton)
@@ -2245,7 +2281,7 @@ runOnStartup((runtime) => {
         try {
           globalThis.sideEcho?.onDecision?.("decline", callNumber);
         } catch (e) {}
-        handleDecision();
+        handleDecision("decline");
       });
 
     let leavingToMenu = false;
@@ -2634,7 +2670,7 @@ runOnStartup((runtime) => {
             "Есть в списке?",
             "Совпадают данные?",
             "Совпадает погода?",
-            "Совпадает фон?",
+            "Совпадают заявленные звуки?",
             "Однотипен голос?",
           ];
     listRowTexts.forEach((t, i) => {
@@ -2696,8 +2732,20 @@ runOnStartup((runtime) => {
     }
     function exposeCatMistakes(fields) {
       if (catState !== 1 || !currentPerson?.isEcho) return;
+      const aliases = {
+        frequency: ["frequency", "frequency_mhz"],
+        route: ["route", "start_location_id", "end_location_id"],
+        cargo: ["cargo", "cargo_id"],
+        weather: ["weather", "arrival_weather_claim_id"],
+        sound: ["sound", "sound_claims"],
+        biome: ["biome"],
+        name: ["name"],
+      };
       for (const field of fields) {
-        if (currentPerson.mistakes?.includes(field)) catExposed.add(field);
+        const candidates = aliases[field] || [field];
+        if (candidates.some((candidate) => currentPerson.mistakes?.includes(candidate))) {
+          catExposed.add(field);
+        }
       }
     }
     function beginCatCall() {
@@ -2766,7 +2814,7 @@ runOnStartup((runtime) => {
           tab: dialogTab === "questions" ? "radio" : dialogTab,
           device: currentDevice,
         },
-        questionVersion: 2,
+        questionVersion: 3,
         questionsAsked: questionsAsked.map(Boolean),
         devicesUsed: devicesUsed.slice(),
         chatHistory: radioPhase === "handshake"
@@ -2783,13 +2831,14 @@ runOnStartup((runtime) => {
         waitOrder: waitOrder.slice(),
         crossedCouriers: crossedCouriers.slice(),
         checklistVersion: 2,
+        generatorVersion: 4,
         listMarks: currentMarks,
         checklistHistory: allCallMarks,
         isShopDisabled: isShopDisabled,
         betweenCalls: decisionPending,
         firstCallPending: firstCallSoundPending,
         radio: { tuned, phase: radioPhase === "handshake" ? "connected" : radioPhase },
-        cat: { version: 2, targetCall: catTargetCall, cooldownThrough: catCooldownThrough, state: catState, exposed: [...catExposed] },
+        cat: { version: 3, targetCall: catTargetCall, cooldownThrough: catCooldownThrough, state: catState, exposed: [...catExposed] },
       };
     }
 

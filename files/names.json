@@ -1,0 +1,135 @@
+{
+  "version": 1,
+  "callsigns": [
+    {
+      "id": "voron",
+      "text": "Ворон",
+      "gender": "masculine",
+      "forms": {
+        "nominative": "Ворон",
+        "genitive": "Ворона",
+        "dative": "Ворону",
+        "accusative": "Ворона",
+        "instrumental": "Вороном",
+        "prepositional": "о Вороне"
+      }
+    },
+    {
+      "id": "ryсь",
+      "text": "Рысь",
+      "gender": "feminine",
+      "forms": {
+        "nominative": "Рысь",
+        "genitive": "Рыси",
+        "dative": "Рыси",
+        "accusative": "Рысь",
+        "instrumental": "Рысью",
+        "prepositional": "о Рыси"
+      }
+    },
+    {
+      "id": "shmel",
+      "text": "Шмель",
+      "gender": "masculine",
+      "forms": {
+        "nominative": "Шмель",
+        "genitive": "Шмеля",
+        "dative": "Шмелю",
+        "accusative": "Шмеля",
+        "instrumental": "Шмелём",
+        "prepositional": "о Шмеле"
+      }
+    },
+    {
+      "id": "sova",
+      "text": "Сова",
+      "gender": "feminine",
+      "forms": {
+        "nominative": "Сова",
+        "genitive": "Совы",
+        "dative": "Сове",
+        "accusative": "Сову",
+        "instrumental": "Совой",
+        "prepositional": "о Сове"
+      }
+    },
+    {
+      "id": "bars",
+      "text": "Барс",
+      "gender": "masculine",
+      "forms": {
+        "nominative": "Барс",
+        "genitive": "Барса",
+        "dative": "Барсу",
+        "accusative": "Барса",
+        "instrumental": "Барсом",
+        "prepositional": "о Барсе"
+      }
+    },
+    {
+      "id": "sokol",
+      "text": "Сокол",
+      "gender": "masculine",
+      "forms": {
+        "nominative": "Сокол",
+        "genitive": "Сокола",
+        "dative": "Соколу",
+        "accusative": "Сокола",
+        "instrumental": "Соколом",
+        "prepositional": "о Соколе"
+      }
+    },
+    {
+      "id": "iney",
+      "text": "Иней",
+      "gender": "masculine",
+      "forms": {
+        "nominative": "Иней",
+        "genitive": "Инея",
+        "dative": "Инею",
+        "accusative": "Иней",
+        "instrumental": "Инеем",
+        "prepositional": "об Инее"
+      }
+    },
+    {
+      "id": "grach",
+      "text": "Грач",
+      "gender": "masculine",
+      "forms": {
+        "nominative": "Грач",
+        "genitive": "Грача",
+        "dative": "Грачу",
+        "accusative": "Грача",
+        "instrumental": "Грачом",
+        "prepositional": "о Граче"
+      }
+    },
+    {
+      "id": "lis",
+      "text": "Лис",
+      "gender": "masculine",
+      "forms": {
+        "nominative": "Лис",
+        "genitive": "Лиса",
+        "dative": "Лису",
+        "accusative": "Лиса",
+        "instrumental": "Лисом",
+        "prepositional": "о Лисе"
+      }
+    },
+    {
+      "id": "kedr",
+      "text": "Кедр",
+      "gender": "masculine",
+      "forms": {
+        "nominative": "Кедр",
+        "genitive": "Кедра",
+        "dative": "Кедру",
+        "accusative": "Кедр",
+        "instrumental": "Кедром",
+        "prepositional": "о Кедре"
+      }
+    }
+  ]
+}
