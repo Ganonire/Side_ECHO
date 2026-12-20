@@ -534,7 +534,7 @@
 					"type": "changeFrameButton",
 					"properties": {
 						"type": "button",
-						"text": "Turn",
+						"text": "поворот",
 						"tooltip": "",
 						"initially-visible": true,
 						"enabled": true,
@@ -561,9 +561,9 @@
 					"showing": true,
 					"locked": false,
 					"world": {
-						"x": 19,
+						"x": 11,
 						"y": 230,
-						"width": 80,
+						"width": 91,
 						"height": 578,
 						"originX": 0,
 						"originY": 0,
@@ -745,7 +745,7 @@
 					"type": "coffeeButton",
 					"properties": {
 						"type": "button",
-						"text": "Refill",
+						"text": "Выпить кофе",
 						"tooltip": "",
 						"initially-visible": false,
 						"enabled": true,
