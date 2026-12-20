@@ -176,7 +176,11 @@
 			"Untitled",
 			"table",
 			"lighthouse_1920x",
-			"ГлитчанимацияPAULECHO"
+			"ГлитчанимацияPAULECHO",
+			"LoreBackground",
+			"LoreTitleText",
+			"LoreBackButton",
+			"EscHint"
 		],
 		"subfolders": []
 	},
@@ -192,7 +196,8 @@
 			"StartMenu",
 			"Layout 1",
 			"SettingsMenu",
-			"EndScreen"
+			"EndScreen",
+			"LoreAuthors"
 		],
 		"subfolders": []
 	},

@@ -26,6 +26,50 @@ runOnStartup((runtime) => {
   const MENU_LAYOUT = "StartMenu";
   const SETTINGS_LAYOUT = "SettingsMenu";
   const END_LAYOUT = "EndScreen";
+  const LORE_LAYOUT = "LoreAuthors";
+
+  const LORE_AUTHORS_TEXT = `ЛОР И АВТОРЫ
+
+«Если ты слышишь этот сигнал — значит, связь ещё не потеряна».
+
+О МИРЕ
+
+Мир за пределами привычной жизни больше не существует в прежнем виде. Старые дороги опустели, города замолчали, а привычные ориентиры превратились в руины. Между редкими безопасными зонами тянутся опасные маршруты, по которым всё ещё движутся курьеры. Они доставляют припасы, передают сообщения и поддерживают хрупкую связь между теми, кто сумел выжить.
+В этом мире радио — не просто способ общения. Это единственная нить, связывающая разрозненные поселения. Иногда один правильный сигнал может спасти жизнь. А одна ошибка — оборвать её навсегда.
+Но не каждый голос в эфире принадлежит тому, за кого себя выдаёт.
+
+ЭХО
+
+О нём почти ничего не известно.
+Оно появляется среди обычных передач, повторяет знакомые голоса, задаёт вопросы и пытается завязать разговор. Иногда его слова звучат убедительно. Иногда в них проскальзывает что-то неправильное — едва заметная деталь, странная интонация или противоречие, которое легко пропустить.
+Нельзя знать наверняка, откуда оно приходит и чего хочет. Можно лишь слушать, сопоставлять факты и решать, кому доверять.
+В эфире слишком много шума. И далеко не весь этот шум — помехи.
+
+О ПРОЕКТЕ
+
+RAULE ECHO — атмосферная игра о внимательности, доверии и цене решений.
+Игрок становится оператором радиосвязи по имени Рауль. Его задача — принимать сигналы курьеров, проверять поступающую информацию, следить за состоянием оборудования и решать, кому можно доверить координаты.
+Здесь не нужно побеждать врагов в открытом бою. Главная опасность скрывается в словах, паузах, звуках и деталях, которые на первый взгляд кажутся незначительными.
+Каждый вызов — это маленькое расследование. Каждый ответ — ответственность. А каждый сигнал может оказаться последним.
+Слушай внимательно. Проверяй факты. Не доверяй тишине.
+
+АВТОРЫ
+
+RAULE ECHO — студенческий игровой проект, созданный командой разработчиков.
+
+Команда проекта:
+Слугин Владислав — руководитель команды.
+Шатрова Арина — ведущий геймдизайнер.
+Лутфуллаев Тимур — программист, разработчик звукового сопровождения.
+Константин — ведущий программист.
+Токмарашева Елизавета — разработчик, аналитик.
+Николин Михаил — геймдизайнер, художник.
+
+Мы создаём RAULE ECHO как историю, в которой важны не только события, но и то, как игрок воспринимает информацию. Нам хотелось исследовать атмосферу радиосвязи, неопределённости и постоянного выбора между доверием и осторожностью.
+
+Спасибо, что стали частью этой истории.
+
+Связь окончена. До следующего сигнала.`;
 
   const SETTINGS_TYPES = [
     "settingsTitleText",
@@ -599,9 +643,9 @@ runOnStartup((runtime) => {
     });
 
     loreButton?.addEventListener("click", () => {
-        playClick();
-      if (titleText)
-        titleText.text = "ИСТОРИЯ И АВТОРЫ — РАЗДЕЛ ПОКА НЕ ЗАПОЛНЕН";
+      playClick();
+      if (opening) return;
+      runtime.goToLayout(LORE_LAYOUT);
     });
 
     exitButton?.addEventListener("click", () => {
@@ -632,6 +676,111 @@ runOnStartup((runtime) => {
       if (infoText)
         infoText.text = "Не удалось проверить сохранение. Новая игра доступна.";
     });
+  }
+
+  // --------------------------------------------------------------------------
+  // Лор и авторы: отдельная прокручиваемая область поверх LoreAuthors.
+  // --------------------------------------------------------------------------
+  async function initLoreScreen() {
+    const get = (name) => runtime.objects[name]?.getFirstInstance() ?? null;
+    const backButton = get("loreBackButton");
+    const fallbackText = get("loreText");
+    if (fallbackText) fallbackText.isVisible = false;
+
+    let scroller = null;
+    let canvas = null;
+    let leaving = false;
+
+    function returnToMenu() {
+      if (leaving) return;
+      leaving = true;
+      playClick();
+      runtime.goToLayout(MENU_LAYOUT);
+    }
+
+    function positionScroller() {
+      if (!scroller || !canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      Object.assign(scroller.style, {
+        left: `${rect.left + rect.width * 0.1}px`,
+        top: `${rect.top + rect.height * 0.24}px`,
+        width: `${rect.width * 0.8}px`,
+        height: `${rect.height * 0.58}px`,
+        fontSize: `${Math.max(14, rect.width * 0.018)}px`,
+      });
+    }
+
+    backButton?.addEventListener("click", returnToMenu);
+    const onEscape = (event) => {
+      if (event.key === "Escape") returnToMenu();
+    };
+    const onBackPointerDown = (event) => {
+      if (!backButton || backButton.isVisible === false || backButton.isEnabled === false) return;
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      const [x, y] = backButton.layer.cssPxToLayer(event.clientX, event.clientY);
+      const left = backButton.x - backButton.width * backButton.originX;
+      const right = backButton.x + backButton.width * (1 - backButton.originX);
+      const top = backButton.y - backButton.height * backButton.originY;
+      const bottom = backButton.y + backButton.height * (1 - backButton.originY);
+      if (x >= left && x <= right && y >= top && y <= bottom) returnToMenu();
+    };
+    runtime.addEventListener("keydown", onEscape);
+    runtime.addEventListener("pointerdown", onBackPointerDown);
+
+    if (typeof document !== "undefined" && typeof window !== "undefined" && !runtime.isInWorker) {
+      canvas = document.querySelector("canvas");
+      if (canvas) {
+        scroller = document.createElement("div");
+        scroller.setAttribute("role", "region");
+        scroller.setAttribute("aria-label", "Лор и авторы");
+        scroller.tabIndex = 0;
+        Object.assign(scroller.style, {
+          position: "fixed",
+          zIndex: "999998",
+          overflowY: "auto",
+          overflowX: "hidden",
+          boxSizing: "border-box",
+          padding: "0 24px 28px 0",
+          margin: "0",
+          color: "#d7e8dc",
+          background: "transparent",
+          fontFamily: "Arial, sans-serif",
+          lineHeight: "1.35",
+          whiteSpace: "pre-wrap",
+          overflowWrap: "break-word",
+          overscrollBehavior: "contain",
+          touchAction: "pan-y",
+          scrollbarWidth: "thin",
+          scrollbarColor: "rgba(132, 230, 166, .8) transparent",
+          WebkitOverflowScrolling: "touch",
+          outline: "none",
+        });
+        scroller.textContent = LORE_AUTHORS_TEXT;
+        document.body.appendChild(scroller);
+        positionScroller();
+        window.addEventListener("resize", positionScroller);
+        window.addEventListener("scroll", positionScroller, true);
+        scroller.focus({ preventScroll: true });
+      }
+    } else if (fallbackText) {
+      // Резерв для сред без DOM; в обычном Preview используется прокрутка выше.
+      fallbackText.text = LORE_AUTHORS_TEXT;
+      fallbackText.isVisible = true;
+    }
+
+    cleanup = () => {
+      runtime.removeEventListener("keydown", onEscape);
+      runtime.removeEventListener("pointerdown", onBackPointerDown);
+      backButton?.removeEventListener?.("click", returnToMenu);
+      if (typeof window !== "undefined") {
+        window.removeEventListener("resize", positionScroller);
+        window.removeEventListener("scroll", positionScroller, true);
+      }
+      scroller?.remove();
+      scroller = null;
+      canvas = null;
+    };
   }
 
   // --------------------------------------------------------------------------
@@ -677,6 +826,7 @@ runOnStartup((runtime) => {
     if (
       layout.name !== MENU_LAYOUT &&
       layout.name !== SETTINGS_LAYOUT &&
+      layout.name !== LORE_LAYOUT &&
       layout.name !== END_LAYOUT &&
       layout.name !== GAME_LAYOUT
     ) {
@@ -687,6 +837,11 @@ runOnStartup((runtime) => {
     if (layout.name === MENU_LAYOUT) {
       startAmbient("menu_theme");
       await initStartMenu();
+      return;
+    }
+    if (layout.name === LORE_LAYOUT) {
+      startAmbient("menu_theme");
+      await initLoreScreen();
       return;
     }
     if (layout.name === SETTINGS_LAYOUT) {

@@ -1,0 +1,10 @@
+{
+	"name": "LoreTitleText",
+	"plugin-id": "Text",
+	"sid": 785555290038834,
+	"isGlobal": false,
+	"editorNewInstanceIsReplica": true,
+	"instanceVariables": [],
+	"behaviorTypes": [],
+	"effectTypes": []
+}
