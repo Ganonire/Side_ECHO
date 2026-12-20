@@ -936,14 +936,14 @@ runOnStartup((runtime) => {
     let tuned = restoredSave?.radio?.tuned ?? 1000;
     let radioPhase = restoredSave?.radio?.phase === "connected" || (restoredSave && !restoredSave.radio && !firstCallSoundPending && !decisionPending) ? "connected" : "search";
     let handshakeTimer = null;
-    // Подготовка вызова сбрасывает историю и улики, но спокойная кошка остаётся.
-    // Между звонками resetFrequency=false сохраняет частоту, выбранную игроком.
-    function prepareRadio(resetFrequency = true) {
+    // Между звонками сохраняем частоту и переписку. История очистится только
+    // при точной настройке на новый сигнал в tuneRadio().
+    function prepareRadio(resetFrequency = true, clearHistory = true) {
       radioPhase = "search"; catExposed.clear(); updateCatUI();
       if (resetFrequency) {
         tuned = Math.max(1, Math.min(2000, Math.round(currentSpeaker.frequency * 10) - 5));
       }
-      chatHistory.length = 0;
+      if (clearHistory) chatHistory.length = 0;
 
       setRadioFrequency(); renderDialog();
     }
@@ -959,7 +959,7 @@ runOnStartup((runtime) => {
         if (!applySignalEnergy()) return;
         dialogTab = "radio";
         chatHistory.length = 0;
-        chatHistory.push(formatRadioNotice("Приём. Курьер вызывает Маяк-11. Маяк, ответьте..."));
+        chatHistory.push(formatCallerReply("Приём. Курьер вызывает Маяк-11. Маяк, ответьте..."));
         playSound("newCall"); beginCatCall(); updateInventoryUI(); renderDialog();
         handshakeTimer = setTimeout(() => {
           chatHistory.push(formatRadioNotice("Приём. Говорит Маяк-11. Как слышно?")); renderDialog();
@@ -1499,7 +1499,7 @@ runOnStartup((runtime) => {
 
       decisionPending = false;
       // Не подстраиваем следующий звонок автоматически: игрок продолжает с той же частоты.
-      prepareRadio(false);
+      prepareRadio(false, false);
       updateInventoryUI();
 
       void saveCheckpoint("new-call");
@@ -2216,7 +2216,7 @@ runOnStartup((runtime) => {
       } catch (e) {}
 
       const reaction = currentPerson?.reactions?.[decision] || "";
-      chatHistory.length = 0;
+      // Финальная реплика добавляется к разговору и остаётся между звонками.
       if (reaction) chatHistory.push(formatCallerReply(reaction));
       deviceChatHistory.length = 0;
       dialogTab = "radio";
