@@ -2712,7 +2712,7 @@ RAULE ECHO — студенческий игровой проект, созда�
     function canUseBetweenSignals() {
       if (isGameOver || overlay || runtime.globalVars.isTransitioning === 1 || runtime.globalVars.shopOpen === 1) return false;
       if (radioPhase !== "search" && !decisionPending) {
-        showSaveNotice("Это можно только между сигналами", true);
+        showSaveNotice("Это можно использовать только между сигналами", true);
         return false;
       }
       return true;
