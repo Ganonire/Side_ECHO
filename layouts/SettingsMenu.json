@@ -220,10 +220,10 @@
 					"showing": true,
 					"locked": false,
 					"world": {
-						"x": 457,
-						"y": 144,
+						"x": 505,
+						"y": 99,
 						"width": 920,
-						"height": 90,
+						"height": 135,
 						"originX": 0,
 						"originY": 0,
 						"color": [
@@ -342,8 +342,8 @@
 					"showing": true,
 					"locked": false,
 					"world": {
-						"x": 831.1697998046875,
-						"y": 841.440185546875,
+						"x": 771,
+						"y": 784,
 						"width": 352,
 						"height": 62,
 						"originX": 0,

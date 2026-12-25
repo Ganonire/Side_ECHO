@@ -114,6 +114,56 @@ RAULE ECHO — студенческий игровой проект, созда�
 
 
   // --------------------------------------------------------------------------
+  // Единый визуальный пресет стандартных HTML Button.
+  // Меняет только оформление: размеры, доступность и обработчики не затрагиваются.
+  // --------------------------------------------------------------------------
+  const HTML_BUTTON_NAMES = Object.freeze([
+    "menuNewGameButton", "menuContinueButton", "menuSettingsButton",
+    "menuLoreButton", "menuExitButton", "loreBackButton",
+    "settingsBackButton", "settingsPickSaveFolderButton", "settingsButton",
+    "hintButton", "hintCloseButton", "endTempButton", "endMenuButton",
+    "askButton", "transferButton", "declineButton",
+    "energyButton", "energyButton2", "energyButton3",
+    "coffeeButton", "useCanButton", "useCandleButton", "useCatFoodButton",
+    "shopButton", "shopCloseButton", "shopCoffeeBuyButton",
+    "shopCatFoodBuyButton", "shopCanBuyButton", "shopCandleBuyButton",
+    "changeFrameButton", "listButton", "listCloseButton",
+  ]);
+  const styledHtmlButtons = new WeakSet();
+
+  function applyHtmlButtonPreset(button) {
+    if (!button || typeof button.setCssStyle !== "function" || styledHtmlButtons.has(button)) return;
+    styledHtmlButtons.add(button);
+
+    const styles = {
+      background: "#101719",
+      color: "#d7e8dc",
+      border: "2px solid #82988a",
+      "border-radius": "3px",
+      "box-shadow": "inset 0 0 16px rgba(20, 60, 40, .75), 0 0 6px rgba(132, 230, 166, .18)",
+      "font-family": "monospace",
+      "font-weight": "600",
+      "letter-spacing": "1px",
+      "text-transform": "uppercase",
+      "text-shadow": "0 0 5px rgba(132, 230, 166, .35)",
+      cursor: "pointer",
+    };
+
+    for (const [property, value] of Object.entries(styles)) {
+      button.setCssStyle(property, value);
+    }
+  }
+
+  function applyHtmlButtonPresets() {
+    for (const name of HTML_BUTTON_NAMES) {
+      for (const button of runtime.objects[name]?.getAllInstances() ?? []) {
+        applyHtmlButtonPreset(button);
+      }
+    }
+  }
+
+
+  // --------------------------------------------------------------------------
   // Аудиосистема: кэширование, одноразовые звуки и фоновое сопровождение
   // --------------------------------------------------------------------------
   const {
@@ -902,6 +952,7 @@ RAULE ECHO — студенческий игровой проект, созда�
     ) {
       return;
     }
+    applyHtmlButtonPresets();
     preloadSounds();
     if (layout.name === GAME_LAYOUT) startAmbient();
     if (layout.name === MENU_LAYOUT) {
@@ -986,6 +1037,7 @@ RAULE ECHO — студенческий игровой проект, созда�
     const useCanButton = inventoryButton("useCanButton", 827, "Консервы");
     const useCandleButton = inventoryButton("useCandleButton", 722, "Свеча");
     const useCatFoodButton = inventoryButton("useCatFoodButton", 617, "Кошачий корм");
+    applyHtmlButtonPresets();
 
     const dialogText = getOne("dialogText");
     const dialogTabRadio = getOne("dialogTabRadio");
