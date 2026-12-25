@@ -191,7 +191,9 @@
 			"MasterVolume",
 			"Ambientvolume",
 			"MasterVolumeSlider",
-			"AmbientSlider"
+			"AmbientSlider",
+			"Themonitor",
+			"MonitorSprite"
 		],
 		"subfolders": []
 	},

@@ -20,6 +20,16 @@
 			"sid": 299708899518075
 		},
 		{
+			"eventType": "variable",
+			"name": "menuGlitchDelay",
+			"type": "number",
+			"initialValue": "6",
+			"comment": "",
+			"isStatic": false,
+			"isConstant": false,
+			"sid": 289871086135360
+		},
+		{
 			"eventType": "block",
 			"conditions": [
 				{
@@ -28,8 +38,150 @@
 					"sid": 549852404699490
 				}
 			],
-			"actions": [],
+			"actions": [
+				{
+					"id": "set-animation-speed",
+					"objectClass": "lighthouse_1920x",
+					"sid": 291672643269095,
+					"parameters": {
+						"speed": "2"
+					}
+				},
+				{
+					"id": "start-animation",
+					"objectClass": "lighthouse_1920x",
+					"sid": 520853836936171,
+					"parameters": {
+						"from": "beginning"
+					}
+				},
+				{
+					"id": "stop-animation",
+					"objectClass": "ГлитчанимацияPAULECHO",
+					"sid": 498701870998171
+				},
+				{
+					"id": "set-animation-frame",
+					"objectClass": "ГлитчанимацияPAULECHO",
+					"sid": 546507319899097,
+					"parameters": {
+						"frame-number": "0"
+					}
+				},
+				{
+					"id": "set-animation-speed",
+					"objectClass": "ГлитчанимацияPAULECHO",
+					"sid": 450897951702216,
+					"parameters": {
+						"speed": "16"
+					}
+				},
+				{
+					"id": "set-eventvar-value",
+					"objectClass": "System",
+					"sid": 690934407094484,
+					"parameters": {
+						"variable": "menuGlitchDelay",
+						"value": "random(6, 12)"
+					}
+				}
+			],
 			"sid": 156383255348354
+		},
+		{
+			"eventType": "block",
+			"conditions": [
+				{
+					"id": "every-tick",
+					"objectClass": "System",
+					"sid": 465315414019264
+				}
+			],
+			"actions": [
+				{
+					"id": "subtract-from-eventvar",
+					"objectClass": "System",
+					"sid": 254135874110043,
+					"parameters": {
+						"variable": "menuGlitchDelay",
+						"value": "dt"
+					}
+				}
+			],
+			"sid": 172133717701729
+		},
+		{
+			"eventType": "block",
+			"conditions": [
+				{
+					"id": "compare-two-values",
+					"objectClass": "System",
+					"sid": 497884212826764,
+					"parameters": {
+						"first-value": "menuGlitchDelay",
+						"comparison": 3,
+						"second-value": "0"
+					}
+				}
+			],
+			"actions": [
+				{
+					"id": "set-animation-frame",
+					"objectClass": "ГлитчанимацияPAULECHO",
+					"sid": 808288728033381,
+					"parameters": {
+						"frame-number": "0"
+					}
+				},
+				{
+					"id": "start-animation",
+					"objectClass": "ГлитчанимацияPAULECHO",
+					"sid": 643464685019399,
+					"parameters": {
+						"from": "beginning"
+					}
+				},
+				{
+					"id": "set-eventvar-value",
+					"objectClass": "System",
+					"sid": 132459760982101,
+					"parameters": {
+						"variable": "menuGlitchDelay",
+						"value": "random(6,12)"
+					}
+				}
+			],
+			"sid": 420322770391657
+		},
+		{
+			"eventType": "block",
+			"conditions": [
+				{
+					"id": "on-animation-finished",
+					"objectClass": "ГлитчанимацияPAULECHO",
+					"sid": 886738094935633,
+					"parameters": {
+						"animation": "\"Default\""
+					}
+				}
+			],
+			"actions": [
+				{
+					"id": "stop-animation",
+					"objectClass": "ГлитчанимацияPAULECHO",
+					"sid": 558908168414531
+				},
+				{
+					"id": "set-animation",
+					"objectClass": "ГлитчанимацияPAULECHO",
+					"sid": 708400365383325,
+					"parameters": {
+						"animation": "\"Default\"",
+						"from": "beginning"
+					}
+				}
+			],
+			"sid": 742749129071980
 		}
 	],
 	"sid": 914836913053064

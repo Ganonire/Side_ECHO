@@ -1,0 +1,58 @@
+{
+	"name": "Themonitor",
+	"plugin-id": "Sprite",
+	"sid": 942240921155442,
+	"isGlobal": false,
+	"editorNewInstanceIsReplica": true,
+	"instanceVariables": [],
+	"behaviorTypes": [],
+	"effectTypes": [],
+	"animations": {
+		"items": [
+			{
+				"frames": [
+					{
+						"width": 238,
+						"height": 186,
+						"originX": 0.4957983193277311,
+						"originY": 0.5,
+						"originalSource": "",
+						"exportFormat": "lossless",
+						"exportQuality": 0.8,
+						"fileType": "image/png",
+						"imageSpriteId": 4514401,
+						"collisionPoly": {
+							"points": [
+								0.21568627450980396,
+								0.026881720430107524,
+								0.24089635854341757,
+								0.010752688172043015,
+								0.7969187675070026,
+								0.016129032258064314,
+								0.8291316526610646,
+								0.04301075268817202,
+								0.8305322128851537,
+								0.6182795698924736,
+								0.3305322128851541,
+								0.6254480286738354,
+								0.22268907563025203,
+								0.6254480286738352
+							]
+						},
+						"useCollisionPoly": true,
+						"duration": 1,
+						"tag": ""
+					}
+				],
+				"sid": 422364565184548,
+				"name": "Animation 1",
+				"isLooping": false,
+				"isPingPong": false,
+				"repeatCount": 1,
+				"repeatTo": 0,
+				"speed": 5
+			}
+		],
+		"subfolders": []
+	}
+}
