@@ -70,6 +70,13 @@
 			"bundled": false
 		},
 		{
+			"type": "plugin",
+			"id": "sliderbar",
+			"name": "Slider bar",
+			"author": "Scirra",
+			"bundled": false
+		},
+		{
 			"type": "behavior",
 			"id": "Anchor",
 			"name": "Anchor",
@@ -180,7 +187,11 @@
 			"LoreBackground",
 			"LoreTitleText",
 			"LoreBackButton",
-			"EscHint"
+			"EscHint",
+			"MasterVolume",
+			"Ambientvolume",
+			"MasterVolumeSlider",
+			"AmbientSlider"
 		],
 		"subfolders": []
 	},

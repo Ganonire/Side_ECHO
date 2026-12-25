@@ -1,0 +1,10 @@
+{
+	"name": "MasterVolume",
+	"plugin-id": "Text",
+	"sid": 643975888529079,
+	"isGlobal": false,
+	"editorNewInstanceIsReplica": true,
+	"instanceVariables": [],
+	"behaviorTypes": [],
+	"effectTypes": []
+}
