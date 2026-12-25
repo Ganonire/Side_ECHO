@@ -149,76 +149,6 @@
 						"z": 0,
 						"angle": 0
 					}
-				},
-				{
-					"type": "MasterVolumeSlider",
-					"properties": {
-						"value": 0,
-						"minimum": 0,
-						"maximum": 100,
-						"step": 1,
-						"tooltip": "",
-						"initially-visible": true,
-						"enabled": true,
-						"id": "",
-						"class": ""
-					},
-					"uid": 43,
-					"sid": 496343282916365,
-					"tags": "",
-					"instanceVariables": {},
-					"behaviors": {},
-					"showing": true,
-					"locked": false,
-					"world": {
-						"x": 587.5592740960077,
-						"y": 515.1952016287987,
-						"width": 606.072247706422,
-						"height": 31.060779816513786,
-						"originX": 0,
-						"originY": 0,
-						"color": [
-							1,
-							1,
-							1,
-							1
-						]
-					}
-				},
-				{
-					"type": "AmbientSlider",
-					"properties": {
-						"value": 0,
-						"minimum": 0,
-						"maximum": 100,
-						"step": 1,
-						"tooltip": "",
-						"initially-visible": true,
-						"enabled": true,
-						"id": "",
-						"class": ""
-					},
-					"uid": 44,
-					"sid": 780380641992923,
-					"tags": "",
-					"instanceVariables": {},
-					"behaviors": {},
-					"showing": true,
-					"locked": false,
-					"world": {
-						"x": 588.4247890087443,
-						"y": 663.2520141601562,
-						"width": 608.669724770642,
-						"height": 25,
-						"originX": 0,
-						"originY": 0,
-						"color": [
-							1,
-							1,
-							1,
-							1
-						]
-					}
 				}
 			],
 			"sid": 197802075724094,
@@ -412,10 +342,80 @@
 					"showing": true,
 					"locked": false,
 					"world": {
-						"x": 528.9953002929688,
-						"y": 914.169921875,
+						"x": 519.4711303710938,
+						"y": 924.5599365234375,
 						"width": 352,
 						"height": 62,
+						"originX": 0,
+						"originY": 0,
+						"color": [
+							1,
+							1,
+							1,
+							1
+						]
+					}
+				},
+				{
+					"type": "AmbientSlider",
+					"properties": {
+						"value": 0,
+						"minimum": 0,
+						"maximum": 100,
+						"step": 1,
+						"tooltip": "",
+						"initially-visible": true,
+						"enabled": true,
+						"id": "",
+						"class": ""
+					},
+					"uid": 44,
+					"sid": 780380641992923,
+					"tags": "",
+					"instanceVariables": {},
+					"behaviors": {},
+					"showing": true,
+					"locked": false,
+					"world": {
+						"x": 588.4247890087443,
+						"y": 663.2520141601562,
+						"width": 608.669724770642,
+						"height": 29.329128440366958,
+						"originX": 0,
+						"originY": 0,
+						"color": [
+							1,
+							1,
+							1,
+							1
+						]
+					}
+				},
+				{
+					"type": "MasterVolumeSlider",
+					"properties": {
+						"value": 0,
+						"minimum": 0,
+						"maximum": 100,
+						"step": 1,
+						"tooltip": "",
+						"initially-visible": true,
+						"enabled": true,
+						"id": "",
+						"class": ""
+					},
+					"uid": 43,
+					"sid": 496343282916365,
+					"tags": "",
+					"instanceVariables": {},
+					"behaviors": {},
+					"showing": true,
+					"locked": false,
+					"world": {
+						"x": 587.5592740960077,
+						"y": 515.1952016287987,
+						"width": 606.072247706422,
+						"height": 31.060779816513786,
 						"originX": 0,
 						"originY": 0,
 						"color": [

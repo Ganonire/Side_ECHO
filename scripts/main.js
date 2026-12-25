@@ -124,7 +124,63 @@ RAULE ECHO — студенческий игровой проект, созда�
     preloadSounds,
     startAmbient,
     stopAmbient,
+    setMusicVolume,
+    setEffectsVolume,
+    getMusicVolume,
+    getEffectsVolume,
   } = createAudioManager(runtime);
+
+  const MUSIC_VOLUME_KEY = "side-echo-music-volume";
+  const EFFECTS_VOLUME_KEY = "side-echo-effects-volume";
+
+  // Восстанавливаем громкость из прошлого запуска.
+  void Promise.all([
+    runtime.storage.getItem(MUSIC_VOLUME_KEY),
+    runtime.storage.getItem(EFFECTS_VOLUME_KEY),
+  ])
+    .then(([music, effects]) => {
+      if (music !== null) setMusicVolume(Number(music));
+      if (effects !== null) setEffectsVolume(Number(effects));
+    })
+    .catch((error) => {
+      console.warn("SIDE ECHO: не удалось загрузить громкость", error);
+    });
+
+  // Slider Bar опрашивается каждый кадр: событие "change" у HTML-элемента
+  // срабатывает не во всех режимах Construct 3.
+  let lastMusicSliderValue = null;
+  let lastEffectsSliderValue = null;
+
+  function pollVolumeSlider(sliderName, lastValue, applyVolume, storageKey) {
+    const slider = runtime.objects[sliderName]?.getFirstInstance();
+    if (!slider) return null;
+
+    const rawValue = Number(slider.value);
+    if (!Number.isFinite(rawValue)) return lastValue;
+
+    const sliderValue = Math.max(0, Math.min(100, rawValue));
+    if (lastValue !== null && sliderValue === lastValue) return lastValue;
+
+    const volume = sliderValue / 100;
+    applyVolume(volume);
+    void runtime.storage.setItem(storageKey, String(volume));
+    return sliderValue;
+  }
+
+  runtime.addEventListener("tick", () => {
+    lastMusicSliderValue = pollVolumeSlider(
+      "MasterVolumeSlider",
+      lastMusicSliderValue,
+      setMusicVolume,
+      MUSIC_VOLUME_KEY,
+    );
+    lastEffectsSliderValue = pollVolumeSlider(
+      "AmbientSlider",
+      lastEffectsSliderValue,
+      setEffectsVolume,
+      EFFECTS_VOLUME_KEY,
+    );
+  });
 
   let queuedStorage = Promise.resolve();
   let loadForNextGame = null;
@@ -511,6 +567,20 @@ RAULE ECHO — студенческий игровой проект, созда�
     const folderButton = get("settingsPickSaveFolderButton");
     const infoText = get("settingsInfoText");
     const saveFolder = wireSaveFolderControls({ folderButton, infoText });
+
+    const musicSlider = get("MasterVolumeSlider");
+    const effectsSlider = get("AmbientSlider");
+
+    function configureVolumeSlider(slider, initialVolume) {
+      if (!slider) return;
+      slider.min = 0;
+      slider.max = 100;
+      slider.step = 1;
+      slider.value = Math.round(initialVolume * 100);
+    }
+
+    configureVolumeSlider(musicSlider, getMusicVolume());
+    configureVolumeSlider(effectsSlider, getEffectsVolume());
 
     let settingsUI;
     try {
