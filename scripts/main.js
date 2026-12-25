@@ -3299,6 +3299,233 @@ RAULE ECHO — студенческий игровой проект, созда�
     updateInventoryUI();
 
     // ------------------------------------------------------------------------
+    // Режим разработчика: скрытая панель, включается комбинацией C + D + "-".
+    // Не сохраняется между запусками и не влияет на игру, пока панель скрыта.
+    // ------------------------------------------------------------------------
+    let debugPanel = null;
+    let debugInfo = null;
+    const debugPressedKeys = new Set();
+
+    function debugRefreshUI() {
+      updateEnergyUI();
+      updateCreditsUI();
+      updateInventoryUI();
+      updateCatUI();
+      syncWallButtons();
+    }
+
+    function debugSkipCall() {
+      if (isGameOver || runtime.globalVars.isTransitioning === 1) return;
+      clearTimeout(handshakeTimer);
+      clearTimeout(nextCallTimer);
+      handshakeTimer = null;
+      nextCallTimer = null;
+
+      if (callNumber >= 10) {
+        openEndScreen();
+        return;
+      }
+
+      // Закрываем блокирующие окна и завершаем обучение. Иначе пропуск
+      // первого звонка мог оставить radioClickAllowed() навсегда выключенным.
+      if (overlay === "map") closeMap();
+      else if (overlay === "hint") closeHint();
+      if (runtime.globalVars.shopOpen === 1) closeShop();
+      isTutorialPhase = false;
+      firstCallSoundPending = false;
+
+      // Принудительно завершаем текущий этап решения: следующий абонент
+      // появляется сразу, без настройки частоты и ожидания реплик.
+      decisionPending = true;
+      startNextCall();
+    }
+
+    function debugPlayEnding(kind) {
+      clearTimeout(handshakeTimer);
+      clearTimeout(nextCallTimer);
+
+      if (kind === "death") {
+        varManager.instVars.Energy = 0;
+        updateEnergyUI();
+        handleEnergyDepleted();
+      } else if (kind === "secret") {
+        isGameOver = true;
+        endScreenStats = { Status: "Секретная концовка", CoinSecret: true };
+        runtime.goToLayout(END_LAYOUT);
+      } else {
+        openEndScreen();
+      }
+    }
+
+    function toggleDebugPanel() {
+      if (!debugPanel) return;
+      debugPanel.style.display =
+        debugPanel.style.display === "none" ? "flex" : "none";
+    }
+
+    function mountDebugPanel() {
+      if (debugPanel || typeof document === "undefined" || runtime.isInWorker) return;
+
+      const panel = document.createElement("div");
+      Object.assign(panel.style, {
+        position: "fixed",
+        top: "12px",
+        right: "12px",
+        zIndex: "2000000",
+        display: "none",
+        flexDirection: "column",
+        gap: "7px",
+        width: "min(390px, calc(100vw - 24px))",
+        maxHeight: "calc(100vh - 24px)",
+        overflowY: "auto",
+        boxSizing: "border-box",
+        padding: "12px",
+        color: "#d8ffe2",
+        background: "rgba(5, 12, 9, .97)",
+        border: "2px solid #84e6a6",
+        borderRadius: "6px",
+        font: "13px/1.3 monospace",
+      });
+
+      const title = document.createElement("div");
+      title.textContent = "DEBUG · C + D + '-' — скрыть";
+      title.style.fontWeight = "bold";
+      panel.appendChild(title);
+
+      function addButton(label, action) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = label;
+        Object.assign(button.style, {
+          padding: "6px 8px",
+          color: "#e6f2e6",
+          background: "#273a32",
+          border: "1px solid #82988a",
+          borderRadius: "3px",
+          cursor: "pointer",
+          font: "inherit",
+          textAlign: "left",
+        });
+        button.addEventListener("click", action);
+        panel.appendChild(button);
+        return button;
+      }
+
+      addButton("Вся информация о текущем собеседнике", () => {
+        debugInfo.textContent = JSON.stringify({
+          callNumber,
+          radioPhase,
+          decisionPending,
+          isEcho: currentPerson?.isEcho === true,
+          speaker: currentSpeaker,
+          person: currentPerson,
+        }, null, 2);
+        debugInfo.style.display = "block";
+      });
+
+      const energyRow = document.createElement("div");
+      Object.assign(energyRow.style, { display: "flex", gap: "6px" });
+      const energyInput = document.createElement("input");
+      energyInput.type = "number";
+      energyInput.min = "0";
+      energyInput.max = String(MAX_ENERGY);
+      energyInput.step = "1";
+      energyInput.value = String(varManager.instVars.Energy);
+      Object.assign(energyInput.style, { width: "70px", font: "inherit" });
+      const energyApply = document.createElement("button");
+      energyApply.type = "button";
+      energyApply.textContent = "Установить энергию";
+      energyApply.addEventListener("click", () => {
+        const value = Number(energyInput.value);
+        if (!Number.isFinite(value)) return;
+        varManager.instVars.Energy = Math.max(0, Math.min(MAX_ENERGY, value));
+        isGameOver = false;
+        debugRefreshUI();
+      });
+      energyRow.append(energyInput, energyApply);
+      panel.appendChild(energyRow);
+
+      addButton("Выдать кофе", () => {
+        coffeeInStock = true;
+        debugRefreshUI();
+      });
+      addButton("+1 консервы", () => {
+        cansInStock += 1;
+        debugRefreshUI();
+      });
+      addButton("+1 свеча", () => {
+        candlesInStock += 1;
+        debugRefreshUI();
+      });
+      addButton("+1 кошачий корм", () => {
+        varManager.instVars.CatFood += 1;
+        debugRefreshUI();
+      });
+      addButton("+1 модуль анализатора (+2 использования)", () => {
+        modulesBought += 1;
+        noiseRemaining += 2;
+        debugRefreshUI();
+      });
+      addButton("Выдать монету смерти", () => {
+        coinOwned = true;
+        coinPurchased = true;
+        debugRefreshUI();
+      });
+      addButton("Следующий звонок (без настройки частоты)", debugSkipCall);
+      addButton("Кат-сцена: итоги смены", () => debugPlayEnding("results"));
+      addButton("Кат-сцена: смерть", () => debugPlayEnding("death"));
+      addButton("Кат-сцена: секретная концовка", () => debugPlayEnding("secret"));
+      addButton("Скрыть информацию / очистить панель", () => {
+        debugInfo.textContent = "";
+        debugInfo.style.display = "none";
+      });
+
+      debugInfo = document.createElement("pre");
+      Object.assign(debugInfo.style, {
+        display: "none",
+        margin: "4px 0 0",
+        padding: "8px",
+        maxHeight: "45vh",
+        overflow: "auto",
+        whiteSpace: "pre-wrap",
+        overflowWrap: "anywhere",
+        color: "#b9c9bb",
+        background: "#101719",
+      });
+      panel.appendChild(debugInfo);
+
+      document.body.appendChild(panel);
+      debugPanel = panel;
+    }
+
+    function onDebugKeyDown(event) {
+      const code = event.key === "-" ? "Minus" : event.code;
+      debugPressedKeys.add(code);
+      const comboPressed = debugPressedKeys.has("KeyC") &&
+        debugPressedKeys.has("KeyD") &&
+        (debugPressedKeys.has("Minus") || debugPressedKeys.has("NumpadSubtract"));
+      if (comboPressed && !event.repeat) {
+        event.preventDefault();
+        toggleDebugPanel();
+      }
+    }
+
+    function onDebugKeyUp(event) {
+      debugPressedKeys.delete(event.key === "-" ? "Minus" : event.code);
+    }
+
+    function resetDebugKeys() {
+      debugPressedKeys.clear();
+    }
+
+    if (typeof document !== "undefined" && !runtime.isInWorker) {
+      mountDebugPanel();
+      document.addEventListener("keydown", onDebugKeyDown);
+      document.addEventListener("keyup", onDebugKeyUp);
+      window.addEventListener("blur", resetDebugKeys);
+    }
+
+    // ------------------------------------------------------------------------
     // Внешний API для событий Construct 3 и освобождение ресурсов layout'а
     // ------------------------------------------------------------------------
     globalThis.sideEcho = {
@@ -3345,6 +3572,14 @@ RAULE ECHO — студенческий игровой проект, созда�
       unmountHintScroller();
       unmountMailScroller();
       unmountShopList();
+      debugPanel?.remove();
+      debugPanel = null;
+      debugInfo = null;
+      if (typeof document !== "undefined") {
+        document.removeEventListener("keydown", onDebugKeyDown);
+        document.removeEventListener("keyup", onDebugKeyUp);
+        window.removeEventListener("blur", resetDebugKeys);
+      }
       for (const [name, cb] of runtimeListeners)
         runtime.removeEventListener(name, cb);
       clearTimeout(creditsFlashTimer);
